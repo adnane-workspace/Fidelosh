@@ -11,8 +11,8 @@ Toutes les routes se trouvent sous `/api`. Les corps de requête sont en JSON, s
 | POST `/auth/register` | `name`, `email`, `password`, `type` (`merchant` ou `customer`). Pour un marchand, ajouter `business`. |
 | POST `/auth/login` | `email` et `password`. |
 | POST `/auth/logout` | Supprime la session courante. |
-| GET `/public/:slug` | Commerce actif, programmes actifs et récompenses. |
-| POST `/public/:slug/join` | Client. `programId` renvoie l’identifiant de la carte, y compris si la carte existe déjà. |
+| GET `/public/:slug` | Commerce actif, programmes actifs, récompenses et identifiant de la carte existante pour le client connecté. |
+| POST `/public/:slug/join` | Client. `programId` renvoie l’identifiant de la carte, y compris si une carte existe déjà pour ce commerce et ce client. |
 | GET `/customer/cards` | Toutes les cartes du client connecté. |
 | GET `/customer/cards/:card` | Carte, récompenses et 50 derniers mouvements. |
 

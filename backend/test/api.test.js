@@ -57,9 +57,18 @@ test('registration, tenant roles, card lifecycle, duplicate and concurrent opera
   const first = await enroll(programs[0])
   assert.equal(first.status, 201)
   assert.equal((await enroll(programs[0])).data.id, first.data.id)
-  const second = await enroll(programs[1])
+  const secondProgramChoice = await enroll(programs[1])
+  assert.equal(secondProgramChoice.data.id, first.data.id)
+  assert.equal((await customer('/public/' + business.slug)).data.cardId, first.data.id)
+  assert.equal((await merchant('/public/' + business.slug)).data.cardId, null)
+  assert.equal((await customer('/customer/cards')).data.length, 1)
+  const secondBusiness = (await merchant(scope + '/businesses', 'POST', { name: 'Second Café', category: 'café' })).data
+  const stampProgram = (await merchant(scope + '/programs', 'POST', {
+    name: 'Tampons', kind: 'stamps', businessId: secondBusiness.id, spendMinor: 1, reward: 'Cadeau', cost: 3,
+  })).data
+  const second = await customer('/public/' + secondBusiness.slug + '/join', 'POST', { programId: stampProgram.id })
+  assert.equal(second.status, 201)
   assert.notEqual(second.data.id, first.data.id)
-  assert.equal((await customer('/customer/cards')).data.length, 2)
   const card = (await customer('/customer/cards/' + first.data.id)).data
   const route = scope + '/scanner/' + card.card.code
   assert.equal((await other('/tenants/' + otherTenant + '/scanner/' + card.card.code)).status, 404)

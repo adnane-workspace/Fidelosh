@@ -42,8 +42,8 @@ try {
       const reward = await one(sql`insert into rewards (tenant_id,program_id,name,cost)
         values (${tenant.id},${program.id},${fixture.reward},${fixture.cost}) returning id`, connection)
       for (const [index, user] of users.entries()) {
-        const card = await one(sql`insert into loyalty_cards (tenant_id,program_id,user_id,code)
-          values (${tenant.id},${program.id},${user.id},${token()}) returning code`, connection)
+        const card = await one(sql`insert into loyalty_cards (tenant_id,business_id,program_id,user_id,code)
+          values (${tenant.id},${business.id},${program.id},${user.id},${token()}) returning code`, connection)
         result.push({ fixture, tenant, card, owner, reward, index })
       }
     }

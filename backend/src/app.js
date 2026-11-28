@@ -70,8 +70,8 @@ function tenant() {
   }
 }
 
-const cardView = sql`select c.id,c.tenant_id,c.program_id,c.code,c.balance,c.user_id,
-  u.name as customer,p.name as program,p.kind,p.spend_minor,p.active as program_active,p.google_class_id,
+const cardView = sql`select c.id,c.tenant_id,c.program_id,c.code,c.balance,c.user_id,c.archived_at,
+  u.name as customer,p.name as program,p.kind,p.spend_minor,(p.active and c.archived_at is null) as program_active,p.google_class_id,
   b.id as business_id,b.name as business,b.logo,b.color,b.slug,b.active as business_active
   from loyalty_cards c join users u on u.id=c.user_id
   join loyalty_programs p on p.id=c.program_id join businesses b on b.id=p.business_id`
@@ -79,7 +79,7 @@ const catalog = program => rows(sql`select id,name,cost from rewards where progr
 const history = card => rows(sql`select t.id,t.kind,t.delta,t.balance,t.created_at,coalesce(t.reward_name,r.name) as reward
   from loyalty_transactions t left join rewards r on r.id=t.reward_id where t.card_id=${card}
   order by t.created_at desc,t.id desc limit 50`)
-const scopedCard = (tenantId, code) => one(sql`${cardView} where c.tenant_id=${tenantId} and c.code=${code}`)
+const scopedCard = (tenantId, code) => one(sql`${cardView} where c.tenant_id=${tenantId} and c.code=${code} and c.archived_at is null`)
 export const walletCard = (id, connection) => one(sql`${cardView} where c.id=${id}`, connection)
 
 export function createApp() {
@@ -92,7 +92,12 @@ export function createApp() {
   })
   const message = { error: 'Trop de requêtes. Réessayez dans quelques instants.' }
   app.use('/api', rateLimit({ windowMs: 60000, limit: 240, message }))
-  app.use('/api/auth', rateLimit({ windowMs: 15 * 60000, limit: 30, message }))
+  app.use('/api/auth', rateLimit({
+    windowMs: 15 * 60000,
+    limit: 30,
+    message,
+    skip: req => req.method === 'GET' || req.method === 'HEAD',
+  }))
   app.use('/api', (req, _res, next) => {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       const origin = req.get('Origin')
@@ -173,31 +178,38 @@ export function createApp() {
       where slug=${req.params.slug} and active`))
     const programs = await rows(sql`select id,name,kind,spend_minor from loyalty_programs where business_id=${business.id} and active order by created_at`)
     for (const program of programs) program.rewards = await catalog(program.id)
-    res.json({ business, programs })
+    const membership = req.user?.role === 'customer' ? await one(sql`select id from loyalty_cards
+      where business_id=${business.id} and user_id=${req.user.id} and archived_at is null`) : null
+    res.json({ business, programs, cardId: membership?.id ?? null })
   })
   app.post('/api/public/:slug/join', role('customer'), async (req, res) => {
     const program = uuid.parse(req.body?.programId)
     const card = await db.transaction(async connection => {
-      const scope = required(await one(sql`select p.tenant_id from loyalty_programs p join businesses b on b.id=p.business_id
+      const scope = required(await one(sql`select p.tenant_id,p.business_id from loyalty_programs p join businesses b on b.id=p.business_id
         where b.slug=${req.params.slug} and p.id=${program} and b.active and p.active for share of b,p`, connection))
-      await connection.execute(sql`insert into loyalty_cards (tenant_id,program_id,user_id,code)
-        values (${scope.tenant_id},${program},${req.user.id},${token()}) on conflict (program_id,user_id) do nothing`)
-      const membership = await one(sql`select id from loyalty_cards where program_id=${program} and user_id=${req.user.id}`, connection)
+      await connection.execute(sql`insert into loyalty_cards (tenant_id,business_id,program_id,user_id,code)
+        values (${scope.tenant_id},${scope.business_id},${program},${req.user.id},${token()})
+        on conflict (business_id,user_id) where archived_at is null do nothing`)
+      const membership = await one(sql`select id from loyalty_cards where business_id=${scope.business_id} and user_id=${req.user.id} and archived_at is null`, connection)
       await enqueueGoogleCard(connection, scope.tenant_id, membership.id)
       return membership
     })
     res.status(201).json(card)
   })
   app.get('/api/customer/cards', role('customer'), async (req, res) => {
-    const cards = await rows(sql`${cardView} where c.user_id=${req.user.id} order by c.created_at desc`)
+    const cards = await rows(sql`${cardView} where c.user_id=${req.user.id} and c.archived_at is null order by c.created_at desc`)
     const previews = await rows(sql`select r.program_id,r.id,r.name,r.cost from rewards r
-      join loyalty_cards c on c.program_id=r.program_id where c.user_id=${req.user.id} order by r.cost,r.name`)
+      join loyalty_cards c on c.program_id=r.program_id where c.user_id=${req.user.id} and c.archived_at is null order by r.cost,r.name`)
     const grouped = Map.groupBy(previews, reward => reward.program_id)
     res.json(cards.map(card => ({ ...card, rewards: grouped.get(card.program_id) ?? [] })))
   })
   app.get('/api/customer/cards/:card', role('customer'), async (req, res) => {
     const card = required(await one(sql`${cardView} where c.user_id=${req.user.id} and c.id=${uuid.parse(req.params.card)}`))
-    res.json({ card, rewards: await catalog(card.program_id), history: await history(card.id) })
+    const archives = card.archived_at ? [] : await rows(sql`select c.id,c.balance,p.name as program,p.kind
+      from loyalty_cards c join loyalty_programs p on p.id=c.program_id
+      where c.business_id=${card.business_id} and c.user_id=${req.user.id} and c.archived_at is not null
+      order by c.created_at,c.id`)
+    res.json({ card, rewards: await catalog(card.program_id), history: await history(card.id), archives })
   })
 
   const root = '/api/tenants/:tenant'
@@ -330,7 +342,7 @@ export function createApp() {
     const pattern = '%' + q.replace(/[\\%_]/g, char => '\\' + char) + '%'
     const from = req.params.listing === 'customers'
       ? sql`select u.id,u.name,u.email,count(*)::int as cards,min(c.created_at) as created_at
-        from loyalty_cards c join users u on u.id=c.user_id where c.tenant_id=${req.tenant}
+        from loyalty_cards c join users u on u.id=c.user_id where c.tenant_id=${req.tenant} and c.archived_at is null
         and (u.name ilike ${pattern} or u.email ilike ${pattern}) group by u.id`
       : sql`select t.id,u.name,t.kind,t.delta,t.balance,t.created_at from loyalty_transactions t
         join loyalty_cards c on c.id=t.card_id join users u on u.id=c.user_id where t.tenant_id=${req.tenant}
@@ -378,7 +390,7 @@ export async function transact(tenantId, code, actor, key, input, database = db)
     await connection.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tenantId + ':' + key},0))`)
     const card = required(await one(sql`select c.*,p.kind,p.spend_minor,p.active as program_active,b.active as business_active
       from loyalty_cards c join loyalty_programs p on p.id=c.program_id join businesses b on b.id=p.business_id
-      where c.tenant_id=${tenantId} and c.code=${code} for update of c for share of p,b`, connection))
+      where c.tenant_id=${tenantId} and c.code=${code} and c.archived_at is null for update of c for share of p,b`, connection))
     const fingerprint = digest(JSON.stringify([card.id, actor.id, input]))
     const existing = await one(sql`select id,balance,delta,fingerprint from loyalty_transactions where tenant_id=${tenantId} and idempotency_key=${key}`, connection)
     if (existing) {

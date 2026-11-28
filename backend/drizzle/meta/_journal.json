@@ -36,6 +36,13 @@
       "when": 1795896754677,
       "tag": "0004_plain_wendell_vaughn",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795903813079,
+      "tag": "0005_wide_captain_stacy",
+      "breakpoints": true
     }
   ]
 }

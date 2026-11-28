@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { CircleCheck, LogOut, X } from 'lucide-react'
 import { api, home, segments } from './api.js'
 import { Brand, Button, ErrorNote, Loading, useData } from './components.jsx'
-import { Auth, BusinessPublic, Landing, Wallet } from './public.jsx'
+import { AuthPage, BusinessPublic, Landing, Wallet } from './public.jsx'
 import { Admin, Dashboard } from './dashboard.jsx'
 import './style.css'
 
@@ -21,13 +21,13 @@ function App() {
   const protectedView = ['wallet', 'dashboard', 'admin'].includes(view)
   let screen
   if (protectedView && !data) screen = <main className="narrow">{error ? <ErrorNote error={error}/> : <Loading/>}</main>
-  else if (protectedView && !user) screen = <main className="narrow"><Auth mode="login"/></main>
+  else if (protectedView && !user) screen = <AuthPage mode="login"/>
   else if (view === 'b' && detail) screen = <BusinessPublic slug={detail} action={action} user={user}/>
   else if (view === 'wallet' && user.role === 'customer') screen = <Wallet id={detail} toast={toast}/>
   else if (view === 'dashboard' && user.role === 'merchant') screen = <Dashboard tenants={data.tenants} section={detail} toast={toast}/>
   else if (view === 'admin' && user.role === 'admin') screen = <Admin toast={toast}/>
   else if (protectedView) screen = <main className="narrow"><ErrorNote error="Cet espace n’est pas disponible pour votre compte."/><a className="button secondary" href={home(user)}>Mon espace</a></main>
-  else if (['register', 'login'].includes(view)) screen = <main className="narrow"><Auth mode={view}/></main>
+  else if (['register', 'login'].includes(view)) screen = <AuthPage mode={view}/>
   else screen = <Landing user={user}/>
 
   async function logout() {
@@ -39,7 +39,7 @@ function App() {
     }
   }
   return <>
-    <header className="top"><div><Brand/><nav aria-label="Compte">
+    <header className={view ? 'top' : 'top top-floating'}><div><Brand/><nav aria-label="Compte">
       {user ? <><a href={home(user)}>{user.name}</a><Button variant="quiet" onClick={logout} aria-label="Se déconnecter"><LogOut size={18}/></Button></>
         : <a href="/login">Se connecter</a>}
     </nav></div></header>

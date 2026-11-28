@@ -38,12 +38,12 @@ Tous les comptes ci-dessous utilisent `FideloshDemo2026!`. Le seed exige `ALLOW_
 
 Pages publiques de démonstration : [Maison Moka](http://localhost:5173/b/maison-moka), [Le Jardin](http://localhost:5173/b/le-jardin), [Atelier 28](http://localhost:5173/b/atelier-28).
 
-Une carte se crée à l’inscription dans un programme. Au comptoir, le QR identifie la carte et l’opérateur connecté vérifie le montant ou le nombre de tampons avant de confirmer. Le client garde la page de sa carte ouverte pour voir son solde se rafraîchir. Les clients utilisent une récompense en présentant leur carte en caisse.
+Un client reçoit une seule carte active par commerce. Un nouveau scan du QR du commerce ouvre la carte existante après connexion. Au comptoir, le QR identifie la carte et l’opérateur connecté vérifie le montant ou le nombre de tampons avant de confirmer. Le client garde la page de sa carte ouverte pour voir son solde se rafraîchir. Les clients utilisent une récompense en présentant leur carte en caisse.
 
 ## Architecture
 
 - `frontend/src` contient la vitrine, les pages publiques personnalisées, le portefeuille, les espaces commerce et administration et le scanner.
-- `backend/src/app.js` applique les permissions et contient les routes REST. Un commerce appartient à un marchand. Le marchand peut utiliser le scanner uniquement pour les cartes de ses propres commerces. Un client peut avoir une carte par programme et les regrouper dans son portefeuille.
+- `backend/src/app.js` applique les permissions et contient les routes REST. Le marchand peut utiliser le scanner uniquement pour les cartes de ses commerces. Le portefeuille regroupe une carte active par commerce. Si plusieurs cartes existaient, la migration privilégie un programme actif puis la carte la plus ancienne. Les autres cartes et leurs soldes restent consultables dans l’historique de ce commerce.
 - `backend/src/db/schema.js` contient les tables et leurs relations. Les migrations dans `backend/drizzle` ajoutent notamment les contraintes d’isolation relationnelle et les déclencheurs protégeant l’historique.
 - Pour chaque crédit ou échange, la transaction PostgreSQL vérifie le rôle et le commerce, verrouille la carte, contrôle la clé d’idempotence, écrit le mouvement et planifie la synchronisation Wallet. Les montants sont en centimes de MAD et les points sont arrondis à l’entier inférieur par achat.
 - La langue par défaut est le français. `VITE_LOCALE=ar` active la direction RTL et les formats arabes pour préparer la traduction. Les textes de l’interface restent en français.

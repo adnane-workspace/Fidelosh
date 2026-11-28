@@ -219,7 +219,7 @@ async function backfillGoogle() {
       and not exists (select 1 from wallet_sync_jobs j where j.program_id=p.id and not j.finished)`)
     await connection.execute(sql`with targets as (
       insert into wallet_passes (tenant_id,card_id,provider,external_id)
-      select c.tenant_id,c.id,'google',${prefix} || c.id::text from loyalty_cards c
+      select c.tenant_id,c.id,'google',${prefix} || c.id::text from loyalty_cards c where c.archived_at is null
       on conflict (card_id,provider) do update set external_id=excluded.external_id
       where wallet_passes.external_id<>excluded.external_id returning id
     )

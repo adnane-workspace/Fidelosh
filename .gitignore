@@ -1,8 +1,43 @@
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Production builds & cache
 dist/
+dist-ssr/
+.vite/
+.vite-temp/
+
+# Environment & credentials
 .env
 .env.*
 !.env.example
+*.pem
+*.p12
+*.pkpass
 
+# Testing, QA & Coverage
 playwright-report/
 test-results/
+qa-screenshots/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Skills & AI agent working directories
+.agents/
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

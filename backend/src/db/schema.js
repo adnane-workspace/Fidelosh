@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, index, foreignKey } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, uniqueIndex, index, foreignKey } from 'drizzle-orm/pg-core'
 
 const id = () => uuid('id').defaultRandom().primaryKey()
 const created = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
@@ -27,16 +28,17 @@ export const programs = pgTable('loyalty_programs', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), businessId: uuid('business_id').notNull(),
   name: text().notNull(), kind: text().notNull(), spendMinor: integer('spend_minor').notNull(), googleClassId: text('google_class_id').unique(),
   active: boolean().default(true).notNull(), createdAt: created(), updatedAt: updated(),
-}, t => [unique().on(t.tenantId, t.id), index().on(t.businessId), foreignKey({ columns: [t.tenantId,t.businessId], foreignColumns: [businesses.tenantId,businesses.id] })])
+}, t => [unique().on(t.tenantId, t.id), unique().on(t.tenantId, t.businessId, t.id), index().on(t.businessId), foreignKey({ columns: [t.tenantId,t.businessId], foreignColumns: [businesses.tenantId,businesses.id] })])
 export const rewards = pgTable('rewards', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), programId: uuid('program_id').notNull(),
   name: text().notNull(), cost: integer().notNull(), createdAt: created(), updatedAt: updated(),
 }, t => [unique().on(t.tenantId,t.programId,t.id), unique().on(t.programId,t.name), foreignKey({ columns: [t.tenantId,t.programId], foreignColumns: [programs.tenantId,programs.id] })])
 export const cards = pgTable('loyalty_cards', {
+  businessId: uuid('business_id').notNull(), archivedAt: timestamp('archived_at', { withTimezone: true }),
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), programId: uuid('program_id').notNull(),
   userId: uuid('user_id').notNull().references(() => users.id), code: text().notNull().unique(),
   balance: integer().default(0).notNull(), createdAt: created(), updatedAt: updated(),
-}, t => [unique().on(t.tenantId,t.id), unique().on(t.tenantId,t.programId,t.id), unique().on(t.programId,t.userId), index().on(t.userId), foreignKey({ columns: [t.tenantId,t.programId], foreignColumns: [programs.tenantId,programs.id] })])
+}, t => [unique().on(t.tenantId,t.id), unique().on(t.tenantId,t.programId,t.id), unique().on(t.programId,t.userId), uniqueIndex().on(t.businessId,t.userId).where(sql`archived_at is null`), index().on(t.userId), foreignKey({ columns: [t.tenantId,t.businessId,t.programId], foreignColumns: [programs.tenantId,programs.businessId,programs.id] })])
 export const transactions = pgTable('loyalty_transactions', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), cardId: uuid('card_id').notNull(),
   actorId: uuid('actor_id').notNull().references(() => users.id), key: uuid('idempotency_key').notNull(),

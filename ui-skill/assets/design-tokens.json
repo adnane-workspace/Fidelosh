@@ -1,0 +1,36 @@
+{
+  "name": "Fidelosh visual reference inspired by public Scanosh",
+  "observed": {
+    "colors": {
+      "navy": "#0d1b2a",
+      "sand": "#e0e1dd",
+      "stone": "#ecece9",
+      "secondaryText": "#415a77",
+      "white": "#ffffff"
+    },
+    "typography": {
+      "marketingHeading": "Plus Jakarta Sans",
+      "body": "Inter",
+      "signInHeading": "Inter"
+    },
+    "marketingDesktop": {
+      "navMaxWidth": "1080px",
+      "navHeight": "54px",
+      "navBackdropBlur": "24px",
+      "heroHeadingSize": "57.6px",
+      "heroBodySize": "18px",
+      "heroActionHeight": "48px"
+    },
+    "signInDesktop": {
+      "formHeadingSize": "36px",
+      "fieldRowHeight": "52px",
+      "submitHeight": "48px",
+      "submitRadius": "12px"
+    }
+  },
+  "fidelosh": {
+    "loyaltyAccent": "#087755",
+    "preferTouchTarget": "44px",
+    "qaViewportWidths": [375, 768, 1280, 1440]
+  }
+}
