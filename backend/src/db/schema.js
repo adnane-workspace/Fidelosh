@@ -23,11 +23,6 @@ export const businesses = pgTable('businesses', {
   name: text().notNull(), category: text().notNull(), description: text().default('').notNull(), logo: text(),
   color: text().default('#087755').notNull(), active: boolean().default(true).notNull(), createdAt: created(), updatedAt: updated(),
 }, t => [unique().on(t.tenantId, t.id)])
-export const staff = pgTable('staff_memberships', {
-  id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), userId: uuid('user_id').references(() => users.id),
-  email: text().notNull(), invite: text().unique(), expiresAt: timestamp('expires_at', { withTimezone: true }),
-  createdAt: created(), updatedAt: updated(),
-}, t => [unique().on(t.tenantId, t.email), index().on(t.userId)])
 export const programs = pgTable('loyalty_programs', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), businessId: uuid('business_id').notNull(),
   name: text().notNull(), kind: text().notNull(), spendMinor: integer('spend_minor').notNull(), googleClassId: text('google_class_id').unique(),

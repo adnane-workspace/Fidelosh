@@ -6,7 +6,7 @@ import { Brand, Button, Empty, ErrorNote, External, Field, Heading, ListControls
 const links = [
   ['overview', 'Vue d’ensemble', LayoutDashboard], ['programs', 'Programmes', Ticket],
   ['customers', 'Clients', Users], ['transactions', 'Transactions', List], ['rewards', 'Récompenses', Gift],
-  ['scanner', 'Scanner QR', QrCode], ['staff', 'Équipe', Users], ['branding', 'Identité visuelle', Palette],
+  ['scanner', 'Scanner QR', QrCode], ['branding', 'Identité visuelle', Palette],
   ['integrations', 'Intégrations Wallet', Wallet], ['settings', 'Paramètres', Settings],
 ]
 const labels = {
@@ -144,26 +144,6 @@ function Branding({ base, toast, reload, settings }) {
   </>
 }
 
-function Staff({ base, toast }) {
-  const [invite, setInvite] = useState('')
-  const [version, setVersion] = useState(0)
-  const { data, error } = useData(base + '/staff?v=' + version)
-  const [busy, submit] = useAction(toast, () => setVersion(value => value + 1))
-  return <><section className="panel"><h2>Inviter un membre</h2><p className="muted">Partagez le lien d’invitation. Il expire après trois jours.</p>
-    <form className="form form-grid" onSubmit={event => submit(event, async fields => {
-      const result = await api(base + '/staff', 'POST', fields)
-      setInvite(location.origin + result.path)
-    }, 'Lien créé.', true)}>
-      <Field label="Adresse e-mail" name="email" type="email" required/><Button disabled={busy}>Créer le lien d’invitation</Button>
-    </form>
-    {invite && <Field label="Lien d’invitation" readOnly value={invite} onFocus={event => event.currentTarget.select()}/>}
-  </section><section className="panel"><h2>Membres de l’équipe</h2><ErrorNote error={error}/>
-    {!data && !error && <Loading/>}{data?.length === 0 && <Empty>Aucun membre invité.</Empty>}
-    {data?.map(member => <form className="reward-row" key={member.id} onSubmit={event => submit(event, () => api(base + '/staff/' + member.id, 'DELETE'), 'Accès retiré.')}>
-      <Users size={18}/><div><strong>{member.name ?? member.email}</strong><small>{member.user_id ? member.email : 'Invitation en attente'}</small></div><Button variant="secondary" disabled={busy}>Retirer</Button>
-    </form>)}</section></>
-}
-
 function Integrations() {
   const { data, error } = useData('/wallet/status')
   const modes = { live: 'Configuré', mock: 'Mode développement', disabled: 'Inactif' }
@@ -277,9 +257,8 @@ export function Scanner({ base, toast }) {
   </div>
 }
 
-export function Dashboard({ tenants, user, section, toast }) {
-  const visible = user.role === 'staff' ? links.filter(([key]) => key === 'scanner') : links
-  const tab = visible.find(([key]) => key === section) ?? visible[0]
+export function Dashboard({ tenants, section, toast }) {
+  const tab = links.find(([key]) => key === section) ?? links[0]
   const [tenantId, setTenantId] = useState(() => tenants.find(item => item.id === sessionStorage.getItem('fidelosh.tenant'))?.id ?? tenants[0]?.id)
   const [version, setVersion] = useState(0)
   const reload = () => setVersion(value => value + 1)
@@ -290,7 +269,7 @@ export function Dashboard({ tenants, user, section, toast }) {
       <select aria-label="Commerce actif" value={tenantId ?? ''} onChange={event => { sessionStorage.setItem('fidelosh.tenant', event.target.value); setTenantId(event.target.value) }}>
         {tenants.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></div><ChevronDown size={13}/></div>
-      <nav aria-label="Espace commerce">{visible.map(([key, label, Icon]) => <a key={key} href={'/dashboard/' + key} aria-current={key === area ? 'page' : undefined}><Icon size={18}/>{label}</a>)}</nav>
+      <nav aria-label="Espace commerce">{links.map(([key, label, Icon]) => <a key={key} href={'/dashboard/' + key} aria-current={key === area ? 'page' : undefined}><Icon size={18}/>{label}</a>)}</nav>
       <div className="sidebar-foot"><CircleHelp size={17}/> Espace fidélité</div>
     </aside>
     <main className="dashboard-content"><Heading title={tab[1]}>{area === 'overview' ? 'Suivez la performance de vos programmes de fidélité.' : undefined}</Heading>
@@ -299,7 +278,6 @@ export function Dashboard({ tenants, user, section, toast }) {
         {['customers','transactions'].includes(area) && <Listing base={base} section={area}/>}
         {['programs','rewards'].includes(area) && <Programs base={base} rewardsOnly={area === 'rewards'} toast={toast} reload={reload}/>}
         {['branding','settings'].includes(area) && <Branding base={base} settings={area === 'settings'} toast={toast} reload={reload}/>}
-        {area === 'staff' && <Staff base={base} toast={toast}/>}
         {area === 'scanner' && <Scanner base={base} toast={toast}/>}
         {area === 'integrations' && <Integrations/>}
       </div>}

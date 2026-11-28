@@ -4,6 +4,7 @@ import { z } from 'zod'
 import QRCode from 'qrcode'
 import { db, rows, one, sql } from './database.js'
 import { digest, earning, hashPassword, token, verifyPassword } from './security.js'
+import { demoLogins, demoPassword } from './demo-accounts.js'
 import { enqueueGoogleCard, enqueueGoogleProgram, walletRoutes } from './wallet.js'
 
 const uuid = z.uuid()
@@ -58,17 +59,12 @@ export function role(...allowed) {
   }
 }
 
-function tenant(ownerOnly = false) {
+function tenant() {
   return async (req, _res, next) => {
     const id = uuid.parse(req.params.tenant)
     if (!req.user) fail(401, 'Connectez-vous pour continuer.')
-    const isOwner = req.user.role === 'merchant'
-    const isStaff = req.user.role === 'staff' && !ownerOnly
-    if (!isOwner && !isStaff) fail(403, 'Accès refusé.')
-    const grant = isOwner
-      ? sql`m.owner_id = ${req.user.id}`
-      : sql`exists (select 1 from staff_memberships s where s.tenant_id=m.id and s.user_id=${req.user.id})`
-    required(await one(sql`select m.id from merchants m where m.id=${id} and ${grant}`))
+    if (req.user.role !== 'merchant') fail(403, 'Accès refusé.')
+    required(await one(sql`select id from merchants where id=${id} and owner_id=${req.user.id}`))
     req.tenant = id
     next()
   }
@@ -113,7 +109,7 @@ export function createApp() {
     if (value) {
       req.sessionToken = digest(value)
       req.user = await one(sql`select u.id,u.name,u.email,u.role from users u join sessions s on s.user_id=u.id
-        where s.token=${req.sessionToken} and s.expires_at>now() and u.active`)
+        where s.token=${req.sessionToken} and s.expires_at>now() and u.active and u.role in ('customer','merchant','admin')`)
     }
     next()
   })
@@ -130,8 +126,7 @@ export function createApp() {
     const user = req.user
     const tenants = !user ? [] : await rows(sql`select m.id,
       coalesce((select b.name from businesses b where b.tenant_id=m.id order by b.created_at limit 1),'Commerce') as name
-      from merchants m where m.owner_id=${user.id} or exists
-      (select 1 from staff_memberships s where s.tenant_id=m.id and s.user_id=${user.id})`)
+      from merchants m where m.owner_id=${user.id}`)
     res.json({ user: user ?? null, tenants })
   })
   app.post('/api/auth/register', async (req, res) => {
@@ -151,32 +146,28 @@ export function createApp() {
     })
     await session(res, user)
   })
+  app.get('/api/auth/demo', async (_req, res) => {
+    if (process.env.NODE_ENV !== 'development' || process.env.ALLOW_DEMO_LOGIN !== '1') {
+      return res.json({ accounts: [] })
+    }
+    const available = await rows(sql`select email,role from users where active
+      and exists (select 1 from audit_logs where action='demo.seeded')
+      and email in (${sql.join(demoLogins.map(account => sql`${account.email}`), sql`, `)})`)
+    const accounts = demoLogins
+      .filter(account => available.some(user => user.email === account.email && user.role === account.role))
+      .map(account => ({ ...account, password: demoPassword }))
+    res.json({ accounts })
+  })
   app.post('/api/auth/login', async (req, res) => {
     const input = z.object({ email, password }).parse(req.body)
     const user = await one(sql`select id,name,email,role,password,active from users where email=${input.email}`)
-    if (!(await verifyPassword(input.password, user?.password ?? fallbackPassword)) || !user?.active) fail(401, 'Identifiants invalides.')
+    if (!(await verifyPassword(input.password, user?.password ?? fallbackPassword)) || !user?.active || !['customer', 'merchant', 'admin'].includes(user.role)) fail(401, 'Identifiants invalides.')
     await session(res, { id: user.id, name: user.name, email: user.email, role: user.role })
   })
   app.post('/api/auth/logout', async (req, res) => {
     if (req.sessionToken) await db.execute(sql`delete from sessions where token=${req.sessionToken}`)
     res.clearCookie(sessionName, cookie).status(204).end()
   })
-  app.post('/api/auth/invite', async (req, res) => {
-    const input = credentials.omit({ email: true }).extend({ token: z.string().regex(/^[\w-]{43}$/) }).parse(req.body)
-    const hash = await hashPassword(input.password)
-    const user = await db.transaction(async connection => {
-      const invite = required(await one(sql`select * from staff_memberships where invite=${digest(input.token)}
-        and expires_at>now() and user_id is null for update`, connection), 'Invitation expirée ou invalide.')
-      const existing = await one(sql`select id,name,email,role from users where email=${invite.email}`, connection)
-      if (existing && (req.user?.id !== existing.id || existing.role !== 'staff')) fail(403, 'Connectez-vous avec le compte équipe invité.')
-      const member = existing ?? await createUser(connection, { ...input, email: invite.email }, 'staff', hash)
-      await connection.execute(sql`update staff_memberships set user_id=${member.id},invite=null,updated_at=now() where id=${invite.id}`)
-      await audit(connection, member.id, invite.tenant_id, 'staff.joined')
-      return member
-    })
-    await session(res, user)
-  })
-
   app.get('/api/public/:slug', async (req, res) => {
     const business = required(await one(sql`select id,name,description,logo,color,category,slug from businesses
       where slug=${req.params.slug} and active`))
@@ -210,7 +201,7 @@ export function createApp() {
   })
 
   const root = '/api/tenants/:tenant'
-  app.get(root + '/dashboard', tenant(true), async (req, res) => {
+  app.get(root + '/dashboard', tenant(), async (req, res) => {
     const id = req.tenant
     const [metrics, activity, recent] = await Promise.all([
       one(sql`select
@@ -233,9 +224,9 @@ export function createApp() {
     ])
     res.json({ metrics, activity, recent })
   })
-  app.get(root + '/businesses', tenant(true), async (req, res) => res.json(await rows(sql`
+  app.get(root + '/businesses', tenant(), async (req, res) => res.json(await rows(sql`
     select * from businesses where tenant_id=${req.tenant} order by created_at`)))
-  app.post(root + '/businesses', tenant(true), async (req, res) => {
+  app.post(root + '/businesses', tenant(), async (req, res) => {
     const input = branding.parse(req.body)
     const business = await db.transaction(async connection => {
       const created = await createBusiness(connection, req.tenant, input)
@@ -244,7 +235,7 @@ export function createApp() {
     })
     res.status(201).json(business)
   })
-  app.patch(root + '/businesses/:id', tenant(true), async (req, res) => {
+  app.patch(root + '/businesses/:id', tenant(), async (req, res) => {
     const input = branding.parse(req.body)
     const id = uuid.parse(req.params.id)
     const business = await db.transaction(async connection => {
@@ -259,19 +250,19 @@ export function createApp() {
     })
     res.json(business)
   })
-  app.get(root + '/businesses/:id/qr', tenant(true), async (req, res) => {
+  app.get(root + '/businesses/:id/qr', tenant(), async (req, res) => {
     const business = required(await one(sql`select slug from businesses where id=${uuid.parse(req.params.id)} and tenant_id=${req.tenant}`))
     const origin = process.env.PUBLIC_ORIGIN ?? 'http://localhost:5173'
     const png = await QRCode.toBuffer(new URL('/b/' + business.slug, origin).href, { width: 512, margin: 3 })
     res.attachment(business.slug + '.png').type('png').send(png)
   })
-  app.get(root + '/programs', tenant(true), async (req, res) => {
+  app.get(root + '/programs', tenant(), async (req, res) => {
     const programs = await rows(sql`select p.*,b.name as business from loyalty_programs p join businesses b on b.id=p.business_id
       where p.tenant_id=${req.tenant} order by p.created_at desc`)
     for (const program of programs) program.rewards = await catalog(program.id)
     res.json(programs)
   })
-  app.post(root + '/programs', tenant(true), async (req, res) => {
+  app.post(root + '/programs', tenant(), async (req, res) => {
     const input = programInput.extend({ businessId: uuid }).parse(req.body)
     const program = await db.transaction(async connection => {
       required(await one(sql`select id from businesses where tenant_id=${req.tenant} and id=${input.businessId}`, connection))
@@ -285,7 +276,7 @@ export function createApp() {
     })
     res.status(201).json(program)
   })
-  app.patch(root + '/programs/:id', tenant(true), async (req, res) => {
+  app.patch(root + '/programs/:id', tenant(), async (req, res) => {
     const input = z.object({ name, active: z.boolean(), spendMinor: z.number().int().min(1).max(1000000) }).parse(req.body)
     const program = await db.transaction(async connection => {
       const result = required(await one(sql`update loyalty_programs set name=${input.name},active=${input.active},
@@ -297,7 +288,7 @@ export function createApp() {
     })
     res.json(program)
   })
-  app.post(root + '/programs/:id/rewards', tenant(true), async (req, res) => {
+  app.post(root + '/programs/:id/rewards', tenant(), async (req, res) => {
     const input = z.object({ name, cost: z.number().int().min(1).max(1000000) }).parse(req.body)
     const id = uuid.parse(req.params.id)
     const reward = await db.transaction(async connection => {
@@ -309,7 +300,7 @@ export function createApp() {
     })
     res.status(201).json(reward)
   })
-  app.patch(root + '/programs/:id/rewards/:reward', tenant(true), async (req, res) => {
+  app.patch(root + '/programs/:id/rewards/:reward', tenant(), async (req, res) => {
     const input = z.object({ name, cost: z.number().int().min(1).max(1000000) }).parse(req.body)
     const id = uuid.parse(req.params.id)
     const rewardId = uuid.parse(req.params.reward)
@@ -320,29 +311,6 @@ export function createApp() {
       return updated
     })
     res.json(reward)
-  })
-  app.get(root + '/staff', tenant(true), async (req, res) => res.json(await rows(sql`
-    select s.id,s.email,s.expires_at,u.name,s.user_id from staff_memberships s left join users u on u.id=s.user_id
-    where s.tenant_id=${req.tenant} order by s.created_at desc`)))
-  app.post(root + '/staff', tenant(true), async (req, res) => {
-    const address = email.parse(req.body?.email)
-    const invite = token()
-    await db.transaction(async connection => {
-      required(await one(sql`insert into staff_memberships (tenant_id,email,invite,expires_at)
-        values (${req.tenant},${address},${digest(invite)},now()+interval '3 days')
-        on conflict (tenant_id,email) do update set invite=excluded.invite,expires_at=excluded.expires_at,updated_at=now()
-        where staff_memberships.user_id is null returning id`, connection), 'Ce membre fait déjà partie de l’équipe.')
-      await audit(connection, req.user.id, req.tenant, 'staff.invited', { email: address })
-    })
-    res.status(201).json({ path: '/invite/' + invite })
-  })
-  app.delete(root + '/staff/:id', tenant(true), async (req, res) => {
-    const id = uuid.parse(req.params.id)
-    await db.transaction(async connection => {
-      required(await one(sql`delete from staff_memberships where tenant_id=${req.tenant} and id=${id} returning id`, connection))
-      await audit(connection, req.user.id, req.tenant, 'staff.removed', { id })
-    })
-    res.status(204).end()
   })
   app.get(root + '/scanner/:code', tenant(), async (req, res) => {
     const card = required(await scopedCard(req.tenant, req.params.code))
@@ -355,7 +323,7 @@ export function createApp() {
     const result = await transact(req.tenant, req.params.code, req.user, key, input)
     res.status(result.replay ? 200 : 201).json(result)
   })
-  app.get(root + '/:listing', tenant(true), async (req, res, next) => {
+  app.get(root + '/:listing', tenant(), async (req, res, next) => {
     if (!['customers', 'transactions'].includes(req.params.listing)) return next()
     const { q, sort, page, filter } = listQuery.parse(req.query)
     const order = sort === 'oldest' ? sql`asc` : sql`desc`
@@ -404,11 +372,8 @@ function queueProgram(connection, programId) {
 export async function transact(tenantId, code, actor, key, input, database = db) {
   return database.transaction(async connection => {
     const actorRow = required(await one(sql`select id,role from users where id=${actor.id} and active for share`, connection))
-    if (actorRow.role === 'staff') {
-      required(await one(sql`select id from staff_memberships where tenant_id=${tenantId} and user_id=${actor.id} for share`, connection))
-    } else if (actorRow.role === 'merchant') {
-      required(await one(sql`select id from merchants where id=${tenantId} and owner_id=${actor.id} for share`, connection))
-    } else fail(403, 'Accès refusé.')
+    if (actorRow.role !== 'merchant') fail(403, 'Accès refusé.')
+    required(await one(sql`select id from merchants where id=${tenantId} and owner_id=${actor.id} for share`, connection))
 
     await connection.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tenantId + ':' + key},0))`)
     const card = required(await one(sql`select c.*,p.kind,p.spend_minor,p.active as program_active,b.active as business_active

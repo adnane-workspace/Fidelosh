@@ -29,6 +29,13 @@
       "when": 1795893322449,
       "tag": "0003_common_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795896754677,
+      "tag": "0004_plain_wendell_vaughn",
+      "breakpoints": true
     }
   ]
 }

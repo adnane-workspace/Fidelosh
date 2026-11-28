@@ -23,46 +23,64 @@ export function Landing({ user }) {
   </main>
 }
 
-export function Auth({ mode, slug, invite, selectedProgram, accepted, user }) {
+export function Auth({ mode, slug, selectedProgram }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
   const merchant = mode === 'register' && !slug
   const register = mode === 'register'
+  const login = mode === 'login'
+  const labels = { customer: 'Client', merchant: 'Marchand', admin: 'Super administrateur' }
+  const { data: demo } = useData(login && !slug ? '/auth/demo' : null)
+
+  function fillDemoCredentials(account) {
+    setError('')
+    setLoginEmail(account.email)
+    setLoginPassword(account.password)
+  }
+
   async function submit(event) {
     event.preventDefault()
     setBusy(true)
     setError('')
     const fields = Object.fromEntries(new FormData(event.currentTarget))
     try {
-      const { user: account } = mode === 'invite'
-        ? await api('/auth/invite', 'POST', { name: fields.name || user.name, password: fields.password || 'existing-account', token: invite })
-        : register
-          ? await api('/auth/register', 'POST', {
+      const { user: account } = register
+        ? await api('/auth/register', 'POST', {
             name: fields.name, email: fields.email, password: fields.password,
             type: merchant ? 'merchant' : 'customer',
             ...(merchant ? { business: { name: fields.business, category: fields.category } } : {}),
           })
-          : await api('/auth/login', 'POST', { email: fields.email, password: fields.password })
+        : await api('/auth/login', 'POST', { email: fields.email, password: fields.password })
       if (slug && account.role === 'customer' && selectedProgram) {
         const card = await api('/public/' + slug + '/join', 'POST', { programId: selectedProgram })
         window.location.assign('/wallet/' + card.id)
-      } else window.location.assign(accepted || (slug && account.role === 'customer' ? '/b/' + slug : home(account)))
+      } else window.location.assign(slug && account.role === 'customer' ? '/b/' + slug : home(account))
     } catch (failure) {
       setError(failure.message)
       setBusy(false)
     }
   }
-  const title = mode === 'invite' ? 'Rejoindre l’équipe' : merchant ? 'Créer mon espace commerce' : register ? 'Créer mon compte' : 'Connexion'
+  const title = merchant ? 'Créer mon espace commerce' : register ? 'Créer mon compte' : 'Connexion'
   return <section className="auth panel"><Heading title={title}/>
     <form className="form" onSubmit={submit}>
-      {(register || mode === 'invite' && !user) && <Field label="Nom complet" name="name" autoComplete="name" required minLength={2}/>}
-      {mode !== 'invite' && <Field label="Adresse e-mail" name="email" type="email" autoComplete="email" required/>}
-      {(mode !== 'invite' || !user) && <Field label="Mot de passe" name="password" type="password" required minLength={10} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/>}
+      {register && <Field label="Nom complet" name="name" autoComplete="name" required minLength={2}/>}
+      <Field label="Adresse e-mail" name="email" type="email" autoComplete="email" required
+        {...(login ? { value: loginEmail, onChange: event => setLoginEmail(event.target.value) } : {})}/>
+      <Field label="Mot de passe" name="password" type="password" required minLength={10}
+        autoComplete={login ? 'current-password' : 'new-password'}
+        {...(login ? { value: loginPassword, onChange: event => setLoginPassword(event.target.value) } : {})}/>
       {merchant && <><Field label="Nom du commerce" name="business" required minLength={2}/><Select label="Catégorie" name="category">{categories.map(item => <option key={item}>{item}</option>)}</Select></>}
       <ErrorNote error={error}/><Button disabled={busy}>{busy ? 'En cours…' : title}<Forward/></Button>
     </form>
-    {mode !== 'invite' && <p className="auth-switch">{register ? 'Déjà un compte ? ' : 'Nouveau sur Fidelosh ? '}<a href={slug ? (register ? 'login' : 'register') + (selectedProgram ? '?programme=' + selectedProgram : '') : register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</a></p>}
-    {mode === 'invite' && !user && <p className="auth-switch"><a href={'/login?retour=' + encodeURIComponent('/invite/' + invite)}>J’ai déjà un compte équipe</a></p>}
+    {demo?.accounts?.length > 0 && <div className="demo-login">
+      <p>Comptes de démonstration</p>
+      <div className="demo-roles">{demo.accounts.map(account =>
+        <Button key={account.role} type="button" variant="secondary" onClick={() => fillDemoCredentials(account)} disabled={busy}>{labels[account.role]}</Button>
+      )}</div>
+    </div>}
+    <p className="auth-switch">{register ? 'Déjà un compte ? ' : 'Nouveau sur Fidelosh ? '}<a href={slug ? (register ? 'login' : 'register') + (selectedProgram ? '?programme=' + selectedProgram : '') : register ? '/login' : '/register'}>{register ? 'Se connecter' : 'Créer un compte'}</a></p>
   </section>
 }
 

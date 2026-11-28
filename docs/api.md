@@ -11,7 +11,6 @@ Toutes les routes se trouvent sous `/api`. Les corps de requête sont en JSON, s
 | POST `/auth/register` | `name`, `email`, `password`, `type` (`merchant` ou `customer`). Pour un marchand, ajouter `business`. |
 | POST `/auth/login` | `email` et `password`. |
 | POST `/auth/logout` | Supprime la session courante. |
-| POST `/auth/invite` | Acceptation avec `token`, `name`, `password`. Si l’adresse a déjà un compte équipe, connectez-vous d’abord avec ce compte. |
 | GET `/public/:slug` | Commerce actif, programmes actifs et récompenses. |
 | POST `/public/:slug/join` | Client. `programId` renvoie l’identifiant de la carte, y compris si la carte existe déjà. |
 | GET `/customer/cards` | Toutes les cartes du client connecté. |
@@ -19,9 +18,9 @@ Toutes les routes se trouvent sous `/api`. Les corps de requête sont en JSON, s
 
 Un objet commerce accepte `name`, `category` (café, restaurant, boulangerie, salon de beauté, barbier ou commerce), `description`, `color` au format hexadécimal et `logo` (URL HTTPS ou valeur nulle).
 
-## Commerce et équipe
+## Commerce
 
-Préfixe `/tenants/:tenant`. Les routes de gestion sont réservées au marchand propriétaire. Les routes scanner sont aussi ouvertes aux employés de cet espace.
+Préfixe `/tenants/:tenant`. Les routes de gestion sont réservées au marchand propriétaire.
 
 | Méthode et suffixe | Données |
 | --- | --- |
@@ -35,8 +34,6 @@ Préfixe `/tenants/:tenant`. Les routes de gestion sont réservées au marchand 
 | PATCH `/programs/:id/rewards/:reward` | Modifier le nom ou le seuil de la récompense avec `name` et `cost`. |
 | GET `/customers` | Liste paginée. Paramètres `q`, `sort` et `page`. |
 | GET `/transactions` | Même pagination, filtre `filter=earn` ou `filter=redeem`. |
-| GET / POST `/staff` | Liste de l’équipe ou création d’un lien d’invitation avec `email`. |
-| DELETE `/staff/:id` | Retirer l’accès d’un membre. |
 | GET `/scanner/:code` | Identifier une carte, son solde et les récompenses. Le code est la partie qui suit `fidelosh:` dans le QR. |
 | POST `/scanner/:code/transactions` | Enregistrer un crédit ou un échange. |
 

@@ -29,8 +29,9 @@ test('un commerce crée un programme, un client le rejoint et le scanner crédit
     await customer.getByLabel('Adresse e-mail').fill('client.' + suffix + '@fidelosh.test')
     await customer.getByLabel('Mot de passe').fill(password)
     await customer.getByRole('button', { name: 'Créer mon compte' }).click()
-    await expect(customer.getByRole('img', { name: 'QR code de votre carte de fidélité' })).toBeVisible()
-    const qr = await customer.getByRole('img', { name: 'QR code de votre carte de fidélité' }).getAttribute('src')
+    const qrImage = customer.locator('img[alt="QR code de votre carte de fidélité"]')
+    await expect(qrImage).toBeVisible()
+    const qr = await qrImage.getAttribute('src')
     await page.addInitScript(({ qr }) => {
       navigator.mediaDevices.getUserMedia = async () => {
         const image = new Image()

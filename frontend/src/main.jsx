@@ -24,14 +24,11 @@ function App() {
   else if (protectedView && !user) screen = <main className="narrow"><Auth mode="login"/></main>
   else if (view === 'b' && detail) screen = <BusinessPublic slug={detail} action={action} user={user}/>
   else if (view === 'wallet' && user.role === 'customer') screen = <Wallet id={detail} toast={toast}/>
-  else if (view === 'dashboard' && ['merchant','staff'].includes(user.role)) screen = <Dashboard tenants={data.tenants} section={detail} user={user} toast={toast}/>
+  else if (view === 'dashboard' && user.role === 'merchant') screen = <Dashboard tenants={data.tenants} section={detail} toast={toast}/>
   else if (view === 'admin' && user.role === 'admin') screen = <Admin toast={toast}/>
   else if (protectedView) screen = <main className="narrow"><ErrorNote error="Cet espace n’est pas disponible pour votre compte."/><a className="button secondary" href={home(user)}>Mon espace</a></main>
-  else if (['register','login','invite'].includes(view)) {
-    const target = new URLSearchParams(location.search).get('retour')
-    const accepted = /^\/invite\/[\w-]{43}$/.test(target ?? '') ? target : undefined
-    screen = <main className="narrow"><Auth mode={view} invite={detail} user={user} accepted={accepted}/></main>
-  } else screen = <Landing user={user}/>
+  else if (['register', 'login'].includes(view)) screen = <main className="narrow"><Auth mode={view}/></main>
+  else screen = <Landing user={user}/>
 
   async function logout() {
     try {
