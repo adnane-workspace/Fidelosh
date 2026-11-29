@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Activity,
   Building2,
   Camera,
   ChevronDown,
   CircleHelp,
-  Coins,
   Gift,
   LayoutDashboard,
   List,
@@ -47,25 +45,24 @@ const links = [
 ]
 
 const labels = {
-  customers: ['Clients inscrits', Users],
-  active: ['Membres actifs', Activity],
-  distributed: ['Points attribués', Coins],
-  redeemed: ['Récompenses utilisées', Gift],
-  new_customers: ['Nouveaux membres', Users],
-  returning: ['Clients fidèles', Activity],
-  merchants: ['Commerçants', Users],
-  businesses: ['Commerces actifs', Building2],
-  cards: ['Cartes émises', Ticket],
-  transactions: ['Total transactions', List],
+  customers: 'Clients inscrits',
+  active: 'Membres actifs',
+  distributed: 'Points attribués',
+  redeemed: 'Récompenses utilisées',
+  new_customers: 'Nouveaux membres',
+  returning: 'Clients fidèles',
+  merchants: 'Commerçants',
+  businesses: 'Commerces actifs',
+  cards: 'Cartes émises',
+  transactions: 'Transactions',
 }
 
 function Metrics({ metrics }) {
   return (
     <div className="metrics">
-      {Object.entries(metrics).map(([key, count]) => {
-        const [label, Icon] = labels[key] || [key, Activity]
-        return <StatCard key={key} label={label} value={count} icon={Icon} />
-      })}
+      {Object.entries(metrics).map(([key, count]) => (
+        <StatCard key={key} label={labels[key] ?? key} value={count}/>
+      ))}
     </div>
   )
 }
@@ -75,6 +72,7 @@ function Overview({ base }) {
   if (error) return <ErrorNote error={error}/>
   if (!data) return <Loading/>
   const maximum = Math.max(1, ...data.activity.map(day => day.total))
+  const latestActiveDay = data.activity.findLast(day => day.total > 0)?.day
 
   return (
     <>
@@ -82,7 +80,7 @@ function Overview({ base }) {
       <div className="overview-grid">
         <section className="panel">
           <h2>Activité récente</h2>
-          <p className="muted">Transactions enregistrées au cours des 7 derniers jours</p>
+          <p className="muted">Transactions des 7 derniers jours</p>
           <div className="bars">
             {data.activity.map(day => (
               <div key={day.day}>
@@ -90,7 +88,8 @@ function Overview({ base }) {
                   <span
                     aria-label={day.total + ' transactions'}
                     title={day.total + ' transactions'}
-                    style={{ height: Math.max(4, (100 * day.total) / maximum) + '%' }}
+                    data-latest={day.day === latestActiveDay}
+                    style={{ height: (100 * day.total) / maximum + '%' }}
                   />
                 </div>
                 <small>{day.day.slice(8)}/{day.day.slice(5, 7)}</small>
@@ -671,8 +670,8 @@ export function Dashboard({ tenants, section, toast }) {
       </aside>
 
       <main className="dashboard-content">
-        <Heading kicker="Tableau de bord" title={tab[1]}>
-          {area === 'overview' ? 'Suivez les indicateurs clés et l’activité de vos clients en temps réel.' : undefined}
+        <Heading title={tab[1]}>
+          {area === 'overview' ? 'Suivez les inscriptions, les visites et les récompenses de votre commerce.' : undefined}
         </Heading>
 
         {!tenantId ? (

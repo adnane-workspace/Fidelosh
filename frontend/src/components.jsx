@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import {
   AlertTriangle,
@@ -297,31 +297,31 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = '520px' }) 
 /* 8. DRAWER                                                                  */
 /* -------------------------------------------------------------------------- */
 export function Drawer({ isOpen, onClose, title, children, position = 'right' }) {
-  if (!isOpen) return null
+  const dialog = useRef(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const panel = dialog.current
+    if (isOpen && !panel.open) panel.showModal()
+    if (!isOpen && panel.open) panel.close()
+  }, [isOpen])
+
+  function closeFromBackdrop(event) {
+    if (event.target !== event.currentTarget) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) onClose()
+  }
+
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-modal)', display: 'flex', justifyContent: position === 'right' ? 'flex-end' : 'flex-start' }}>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(13, 27, 42, 0.55)', backdropFilter: 'blur(4px)' }} />
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          width: 'min(100%, 420px)',
-          height: '100%',
-          background: '#ffffff',
-          boxShadow: 'var(--shadow-modal)',
-          padding: '1.5rem',
-          display: 'flex',
-          flexDirection: 'column',
-          overflowY: 'auto',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBlockEnd: '1.25rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{title}</h2>
-          <Button variant="quiet" size="sm" onClick={onClose} aria-label="Fermer"><X size={18} /></Button>
-        </div>
-        <div style={{ flex: 1 }}>{children}</div>
+    <dialog ref={dialog} aria-labelledby={titleId} className="drawer" data-position={position}
+      onCancel={event => { event.preventDefault(); onClose() }} onClick={closeFromBackdrop}>
+      <div className="drawer-heading">
+        <h2 id={titleId}>{title}</h2>
+        <Button variant="quiet" onClick={onClose} aria-label="Fermer le menu"><X size={20}/></Button>
       </div>
-    </div>
+      {children}
+    </dialog>
   )
 }
 

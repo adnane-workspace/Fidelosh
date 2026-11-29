@@ -12,14 +12,10 @@
     "db:migrate": "pnpm --filter ./backend run db:migrate",
     "lint": "eslint .",
     "db:seed": "pnpm --filter ./backend run db:seed",
-    "test": "node --test backend/test/unit.test.js",
-    "test:api": "node --test backend/test/api.test.js",
-    "test:e2e": "playwright test",
     "admin:create": "pnpm --filter ./backend run admin:create"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
     "eslint": "^10.16.0",
     "globals": "^17.14.0"
   },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import googleBadge from './assets/google-wallet-fr.svg'
-import { BadgeCheck, ChevronRight, Coffee, Gift, QrCode, Wallet as WalletIcon } from 'lucide-react'
+import { ChevronRight, Coffee, Gift, QrCode, Wallet as WalletIcon } from 'lucide-react'
 import { api, categories, home, units } from './api.js'
 import { Back, Button, Empty, ErrorNote, Field, Forward, Heading, Loading, LoyaltyCard, Select, Transactions, useData } from './components.jsx'
 
@@ -9,15 +9,15 @@ function LoyaltyPreview() {
     <div className="sample-card">
       <div>
         <span className="merchant-logo"><Coffee size={24} aria-hidden="true"/></span>
-        <span><b>Maison Moka</b><small>Club café & torréfaction</small></span>
+        <span><b>Maison Moka</b><small>Carte à tampons</small></span>
       </div>
-      <strong>7 <small>/ 9 tampons</small></strong>
+      <strong>7 <small>sur 9 tampons</small></strong>
       <div className="stamp-grid" aria-hidden="true">
         {Array.from({ length: 9 }, (_, i) => (
           <span className={i < 7 ? 'stamped' : ''} key={i}>{i < 7 ? '✓' : i + 1}</span>
         ))}
       </div>
-      <small>Prochain café offert</small>
+      <small><Gift size={16} strokeWidth={1.5} aria-hidden="true"/> Café offert au 9ᵉ tampon</small>
     </div>
   )
 }
@@ -36,9 +36,8 @@ export function Landing({ user }) {
     <main className="landing">
       <section className="hero">
         <div>
-          <p className="eyebrow"><BadgeCheck size={17}/> La fidélité, sans application</p>
-          <h1>Les bonnes adresses méritent <em>qu’on y revienne.</em></h1>
-          <p>Créez des cartes de fidélité numériques que vos clients peuvent rejoindre en un scan et retrouver directement sur leur smartphone.</p>
+          <h1>Votre carte de fidélité, sans appli</h1>
+          <p>Vos clients scannent le QR du commerce, retrouvent leur carte et cumulent des points ou des tampons à chaque visite.</p>
           <div className="actions">
             <a className="button hero-primary lg" href={user ? home(user) : '/register'}>
               {user ? 'Ouvrir mon espace' : 'Créer mon programme'} <Forward/>
@@ -54,17 +53,17 @@ export function Landing({ user }) {
       </section>
       <section className="benefits" aria-label="Fonctionnement">
         <div>
-          <QrCode size={24}/>
+          <QrCode size={18} strokeWidth={1.5} aria-hidden="true"/>
           <strong>Un QR code à afficher</strong>
           <p>Vos clients s’inscrivent depuis leur navigateur, sans rien installer.</p>
         </div>
         <div>
-          <Gift size={24}/>
+          <Gift size={18} strokeWidth={1.5} aria-hidden="true"/>
           <strong>Des récompenses sur-mesure</strong>
           <p>Choisissez un programme à points ou à tampons adapté à vos habitudes d’achat.</p>
         </div>
         <div>
-          <WalletIcon size={24}/>
+          <WalletIcon size={18} strokeWidth={1.5} aria-hidden="true"/>
           <strong>Une carte toujours à portée</strong>
           <p>Vos clients retrouvent leur carte et leur solde à chaque visite.</p>
         </div>

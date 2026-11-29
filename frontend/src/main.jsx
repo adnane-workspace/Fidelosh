@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CircleCheck, LogOut, X } from 'lucide-react'
+import { CircleCheck, X } from 'lucide-react'
 import { api, home, segments } from './api.js'
-import { Brand, Button, ErrorNote, Loading, useData } from './components.jsx'
+import { Button, ErrorNote, Loading, useData } from './components.jsx'
 import { AuthPage, BusinessPublic, Landing, Wallet } from './public.jsx'
 import { Admin, Dashboard } from './dashboard.jsx'
+import { SiteNavbar } from './navbar.jsx'
 import './style.css'
 
 function App() {
@@ -39,10 +40,7 @@ function App() {
     }
   }
   return <>
-    <header className={view ? 'top' : 'top top-floating'}><div><Brand/><nav aria-label="Compte">
-      {user ? <><a href={home(user)}>{user.name}</a><Button variant="quiet" onClick={logout} aria-label="Se déconnecter"><LogOut size={18}/></Button></>
-        : <a href="/login">Se connecter</a>}
-    </nav></div></header>
+    <SiteNavbar view={view} user={user} onLogout={logout}/>
     {screen}
     {notification && <div className={'toast ' + (notification.failure ? 'toast-error' : '')} role={notification.failure ? 'alert' : 'status'}><CircleCheck size={19}/>{notification.message}
       <Button variant="quiet" onClick={() => setNotification(null)} aria-label="Fermer"><X size={16}/></Button></div>}

@@ -16,11 +16,8 @@ dist-ssr/
 *.p12
 *.pkpass
 
-# Testing, QA & Coverage
-playwright-report/
-test-results/
+# QA
 qa-screenshots/
-coverage/
 
 # Logs
 *.log

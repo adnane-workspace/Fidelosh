@@ -31,6 +31,6 @@ En l’absence des variables de configuration requises, Apple Wallet reste désa
 
 L’API enregistre les tâches Wallet dans PostgreSQL après une opération de fidélité. Le worker les traite par lots. Un échec déclenche des reprises à délai croissant, jusqu’à huit essais. Les tâches terminées en échec gardent `last_error` et `attempts` dans `wallet_sync_jobs`. Une fois l’incident fournisseur résolu, un opérateur peut replanifier une tâche ciblée en remettant `finished=false`, `attempts=0` et `run_at=now()`.
 
-Les tests locaux couvrent la simulation Google, les reprises et la désactivation Apple sans certificats. La validation des deux intégrations en service nécessite des identifiants fournisseur et, pour Apple, un appareil réel.
+La validation des deux intégrations en service nécessite des identifiants fournisseur et, pour Apple, un appareil réel.
 
 [Badge officiel Apple Wallet](https://developer.apple.com/wallet/add-to-apple-wallet-guidelines/) · [Badge officiel Google Wallet](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines)

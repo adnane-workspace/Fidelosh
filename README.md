@@ -4,12 +4,16 @@ Fidelosh est un espace de fidélité multi-commerce en JavaScript. React/Vite se
 
 ## Démarrage local
 
-Prérequis : Node.js 22.13 ou plus récent (24 recommandé), pnpm 11 et Docker Compose. Ouvrez Docker Desktop avant de démarrer.
+Prérequis : Node.js 22.13 ou plus récent (24 recommandé), pnpm 11 et une instance PostgreSQL accessible.
+
+Créez la base `fidelosh` sur votre instance PostgreSQL et donnez à l’utilisateur de l’application les droits nécessaires pour y créer et modifier le schéma. Copiez ensuite `backend/.env.example` et renseignez `DATABASE_URL` avec l’hôte, le port et les identifiants de cette base.
+
+```powershell
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+```
 
 ```powershell
 pnpm install --frozen-lockfile
-if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
-docker compose up -d --wait postgres
 pnpm db:migrate
 $env:ALLOW_DEMO_SEED = '1'
 pnpm db:seed
@@ -19,7 +23,6 @@ pnpm dev
 
 - Interface sur [localhost:5173](http://localhost:5173)
 - API sur [localhost:3001](http://localhost:3001/api/health)
-- PostgreSQL local sur le port 5433. Pour une autre instance, changez `DATABASE_URL` dans `backend/.env`.
 - Pour tester la caméra sur un téléphone, servez le frontend et l’API avec la même origine HTTPS. Le navigateur accepte aussi généralement `localhost` sur la machine où il tourne. Renseignez `PUBLIC_ORIGIN` avec l’URL que le téléphone peut ouvrir.
 
 ## Démonstration
@@ -52,19 +55,10 @@ Un client reçoit une seule carte active par commerce. Un nouveau scan du QR du 
 
 ```powershell
 pnpm lint
-pnpm test
 pnpm build
-docker compose exec postgres createdb -U fidelosh fidelosh_test
-$env:TEST_DATABASE_URL = 'postgresql://fidelosh:fidelosh_dev@127.0.0.1:5433/fidelosh_test'
-$env:DATABASE_URL = $env:TEST_DATABASE_URL
-pnpm db:migrate
-Remove-Item Env:DATABASE_URL
-pnpm test:api
-pnpm exec playwright install chromium
-pnpm test:e2e
 ```
 
-Utilisez une base de test dédiée. Les tests d’intégration et Playwright ajoutent des données avec des identifiants uniques. `pnpm lint` analyse le JavaScript et le JSX avec ESLint et `pnpm build` compile le JSX. Pour faire évoluer le schéma, modifiez `backend/src/db/schema.js`, lancez `pnpm db:generate`, relisez la migration générée puis appliquez-la avec `pnpm db:migrate`.
+Pour faire évoluer le schéma, modifiez `backend/src/db/schema.js`, lancez `pnpm db:generate`, relisez la migration générée puis appliquez-la avec `pnpm db:migrate`.
 
 ## Déploiement
 
