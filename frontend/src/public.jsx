@@ -1,8 +1,9 @@
+import { useData } from './use-data.js'
 import { useEffect, useState } from 'react'
 import googleBadge from './assets/google-wallet-fr.svg'
 import { ChevronRight, Coffee, Gift, QrCode, Wallet as WalletIcon } from 'lucide-react'
 import { api, categories, home, pointsRule, units } from './api.js'
-import { Back, Button, Empty, ErrorNote, Field, Forward, Heading, Loading, LoyaltyCard, Select, Transactions, useData } from './components.jsx'
+import { Back, Button, Empty, ErrorNote, Field, Forward, Heading, Loading, LoyaltyCard, Select, Transactions } from './components.jsx'
 
 function LoyaltyPreview() {
   return (
@@ -265,7 +266,7 @@ export function BusinessPublic({ slug, action, user }) {
 export function Wallet({ id, toast }) {
   const appleBadge = import.meta.env.VITE_APPLE_WALLET_BADGE_URL
   const { data, error } = useData(id ? '/customer/cards/' + id : '/customer/cards', 0, 4000)
-  const { data: wallets } = useData('/wallet/status')
+  const { data: wallets } = useData(id ? '/wallet/status' : null)
   const [busy, setBusy] = useState(false)
 
   async function add(provider) {

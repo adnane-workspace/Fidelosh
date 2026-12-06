@@ -1,3 +1,4 @@
+import { useData } from './use-data.js'
 import { useEffect, useRef, useState } from 'react'
 import {
   Building2,
@@ -29,7 +30,6 @@ import {
   Select,
   StatCard,
   Transactions,
-  useData,
 } from './components.jsx'
 
 const links = [

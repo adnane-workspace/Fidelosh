@@ -12,7 +12,8 @@
     "db:migrate": "pnpm --filter ./backend run db:migrate",
     "lint": "eslint .",
     "db:seed": "pnpm --filter ./backend run db:seed",
-    "admin:create": "pnpm --filter ./backend run admin:create"
+    "admin:create": "pnpm --filter ./backend run admin:create",
+    "test": "node --test backend/test/regression.test.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,17 +1,22 @@
-import { useRef, useState } from 'react'
+import { useData } from './use-data.js'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CircleCheck, X } from 'lucide-react'
 import { api, home, segments } from './api.js'
-import { Button, ErrorNote, Loading, useData } from './components.jsx'
+import { Button, ErrorNote, Loading } from './components.jsx'
 import { AuthPage, BusinessPublic, Landing, Wallet } from './public.jsx'
-import { Admin, Dashboard } from './dashboard.jsx'
 import { SiteNavbar } from './navbar.jsx'
 import './style.css'
+
+const loadDashboard = () => import('./dashboard.jsx')
+const Admin = lazy(() => loadDashboard().then(module => ({ default: module.Admin })))
+const Dashboard = lazy(() => loadDashboard().then(module => ({ default: module.Dashboard })))
 
 function App() {
   const { data, error } = useData('/auth/me')
   const [notification, setNotification] = useState(null)
   const timeout = useRef(null)
+  useEffect(() => () => clearTimeout(timeout.current), [])
   function toast(message, failure = false) {
     clearTimeout(timeout.current)
     setNotification({ message, failure })
@@ -41,7 +46,7 @@ function App() {
   }
   return <>
     <SiteNavbar view={view} user={user} onLogout={logout}/>
-    {screen}
+    <Suspense fallback={<main className="narrow"><Loading/></main>}>{screen}</Suspense>
     {notification && <div className={'toast ' + (notification.failure ? 'toast-error' : '')} role={notification.failure ? 'alert' : 'status'}><CircleCheck size={19}/>{notification.message}
       <Button variant="quiet" onClick={() => setNotification(null)} aria-label="Fermer"><X size={16}/></Button></div>}
   </>

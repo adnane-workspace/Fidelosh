@@ -6,7 +6,8 @@ import { GoogleAuth } from 'google-auth-library'
 import { PKPass } from 'passkit-generator'
 import { z } from 'zod'
 import { db, one, rows, sql } from './database.js'
-import { fail, role, walletCard } from './app.js'
+import { fail, role } from './http.js'
+import { walletCard } from './loyalty-data.js'
 import { digest, token } from './security.js'
 
 const env = process.env
@@ -162,7 +163,7 @@ async function pushApple(pass, connection) {
   }
 }
 
-async function testJob(connection, job, handler) {
+async function processSyncJob(connection, job, handler) {
   try {
     await handler()
     await connection.execute(sql`update wallet_sync_jobs set finished=true,last_error=null,updated_at=now() where id=${job.id}`)
@@ -179,7 +180,7 @@ export async function runWalletJob(sync = { google: googleMode === 'mock' ? asyn
       order by j.run_at,j.id limit 1 for update skip locked`, connection)
     if (!job) return false
     if (job.program_id) {
-      await testJob(connection, job, async () => {
+      await processSyncJob(connection, job, async () => {
         if (googleMode !== 'live') throw new Error('Google Wallet disabled')
         await lockWalletTarget(connection, job.program_id)
         const program = await one(sql`select p.id as program_id,p.name as program,b.name as business,b.logo,b.color
@@ -191,9 +192,9 @@ export async function runWalletJob(sync = { google: googleMode === 'mock' ? asyn
       return true
     }
     await lockWalletTarget(connection, job.pass_id)
-    const pass = await one(sql`select * from wallet_passes where id=${job.pass_id}`, connection)
+    const pass = await one(sql`select id,card_id,provider,external_id from wallet_passes where id=${job.pass_id}`, connection)
     const card = await walletCard(pass.card_id, connection)
-    await testJob(connection, job, async () => {
+    await processSyncJob(connection, job, async () => {
       if (pass.provider === 'google') {
         if (googleMode === 'disabled') throw new Error('Google Wallet disabled')
         await sync.google(pass, card)
@@ -229,10 +230,8 @@ async function backfillGoogle() {
 
 export function startWalletWorker() {
   let bootstrap = googleMode === 'live'
-  let running = false
-  const interval = setInterval(async () => {
-    if (running) return
-    running = true
+  let pending
+  async function drain() {
     try {
       if (bootstrap) {
         await backfillGoogle()
@@ -240,12 +239,16 @@ export function startWalletWorker() {
       }
       for (let count = 0; count < 10 && await runWalletJob(); count++) { /* Drain a bounded batch. */ }
     } catch (error) {
-      console.error('Wallet worker', error.message)
-    } finally {
-      running = false
+      console.error('Wallet worker', { name: error.name, code: error.cause?.code ?? error.code })
     }
+  }
+  const interval = setInterval(() => {
+    pending ??= drain().finally(() => { pending = undefined })
   }, 5000)
-  return () => clearInterval(interval)
+  return async () => {
+    clearInterval(interval)
+    await pending
+  }
 }
 
 export function walletRoutes(app) {

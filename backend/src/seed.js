@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { db, one, pool, sql } from './database.js'
-import { audit, transact } from './app.js'
+import { audit } from './audit.js'
+import { transact } from './loyalty.js'
 import { hashPassword, token } from './security.js'
 import { demoPassword } from './demo-accounts.js'
 

@@ -2,7 +2,8 @@ export const locale = import.meta.env.VITE_LOCALE ?? 'fr'
 document.documentElement.lang = locale
 document.documentElement.dir = ['ar', 'fa', 'he', 'ur'].includes(locale.split('-')[0]) ? 'rtl' : 'ltr'
 export const number = new Intl.NumberFormat(locale)
-export const date = value => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value))
+const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
+export const date = value => dateFormat.format(new Date(value))
 export const units = kind => kind === 'stamps' ? 'tampons' : 'points'
 
 export function pointsRule(program) {
@@ -18,8 +19,14 @@ export async function api(path, method = 'GET', body, key) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+  return readResponse(response)
+}
+
+export async function readResponse(response) {
   if (response.status === 204) return undefined
   if (response.headers.get('content-type')?.includes('application/vnd.apple.pkpass') && response.ok) return response.blob()
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) throw new Error('Réponse inattendue du serveur.')
   const data = await response.json()
   if (!response.ok) throw new Error(data.error + (data.fields?.length ? ' (' + data.fields.join(', ') + ')' : ''))
   return data
