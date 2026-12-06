@@ -4,7 +4,6 @@ import {
   Building2,
   Camera,
   ChevronDown,
-  CircleHelp,
   Gift,
   LayoutDashboard,
   List,
@@ -19,6 +18,7 @@ import { api, categories, date, pointsRule, units } from './api.js'
 import {
   Brand,
   Button,
+  ConfirmDialog,
   Empty,
   ErrorNote,
   External,
@@ -27,6 +27,7 @@ import {
   ListControls,
   Loading,
   Pagination,
+  PageHeader,
   Select,
   StatCard,
   Transactions,
@@ -43,6 +44,24 @@ const links = [
   ['integrations', 'Intégrations Wallet', Wallet],
   ['settings', 'Paramètres', Settings],
 ]
+
+const navigationGroups = [
+  ['Activité', ['overview', 'scanner', 'customers', 'transactions']],
+  ['Fidélité', ['programs', 'rewards']],
+  ['Configuration', ['branding', 'integrations', 'settings']],
+]
+
+const sectionDescriptions = {
+  overview: 'Suivez les inscriptions, les visites et les récompenses de votre commerce.',
+  programs: 'Définissez comment vos clients gagnent des points ou des tampons.',
+  rewards: 'Gérez les avantages et leurs seuils de déblocage.',
+  customers: 'Retrouvez les clients inscrits à vos programmes.',
+  transactions: 'Consultez les crédits et les récompenses utilisées.',
+  scanner: 'Scannez une carte client ou saisissez son code de secours.',
+  branding: 'Personnalisez la page publique et les cartes de chaque commerce.',
+  integrations: 'Consultez les intégrations Wallet disponibles pour votre commerce.',
+  settings: 'Gérez les informations et les liens publics de vos commerces.',
+}
 
 const labels = {
   customers: 'Clients inscrits',
@@ -81,21 +100,21 @@ function Overview({ base }) {
         <section className="panel">
           <h2>Activité récente</h2>
           <p className="muted">Transactions des 7 derniers jours</p>
-          <div className="bars">
+          {latestActiveDay ? <div className="bars">
             {data.activity.map(day => (
               <div key={day.day}>
                 <div>
                   <span
-                    aria-label={day.total + ' transactions'}
                     title={day.total + ' transactions'}
+                    aria-hidden="true"
                     data-latest={day.day === latestActiveDay}
                     style={{ height: (100 * day.total) / maximum + '%' }}
                   />
                 </div>
-                <small>{day.day.slice(8)}/{day.day.slice(5, 7)}</small>
+                <small aria-label={day.day + ' · ' + day.total + ' transactions'}>{day.day.slice(8)}/{day.day.slice(5, 7)}</small>
               </div>
             ))}
-          </div>
+          </div> : <Empty>Aucune transaction sur cette période.</Empty>}
         </section>
         <section className="panel">
           <h2>Dernières transactions</h2>
@@ -132,7 +151,7 @@ function Listing({ base, section }) {
           {section === 'transactions' ? (
             <Transactions items={data.items}/>
           ) : data.items.length ? (
-            <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Liste des clients">
               <table>
                 <thead>
                   <tr>
@@ -666,23 +685,32 @@ export function Dashboard({ tenants, section, toast }) {
             {businesses.map(business => <option key={business.id} value={business.id}>{business.name}</option>)}
           </Select>
         )}
-        <nav aria-label="Espace commerce">
-          {links.map(([key, label, Icon]) => (
-            <a key={key} href={'/dashboard/' + key} aria-current={key === area ? 'page' : undefined}>
-              <Icon size={18}/>
-              <span>{label}</span>
-            </a>
+        <nav className="workspace-nav" aria-label="Espace commerce">
+          {navigationGroups.map(([label, keys]) => (
+            <div className="workspace-nav-group" key={label}>
+              <p>{label}</p>
+              {keys.map(key => {
+                const [, title, Icon] = links.find(item => item[0] === key)
+                return <a key={key} href={'/dashboard/' + key} aria-current={key === area ? 'page' : undefined}>
+                  <Icon size={18} aria-hidden="true"/><span>{title}</span>
+                </a>
+              })}
+            </div>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <CircleHelp size={17}/> Aide & Documentation
+        <div className="workspace-mobile">
+          <Select label="Navigation du commerce" value={area}
+            onChange={event => window.location.assign('/dashboard/' + event.target.value)}>
+            {navigationGroups.map(([label, keys]) => <optgroup key={label} label={label}>
+              {keys.map(key => <option key={key} value={key}>{links.find(item => item[0] === key)[1]}</option>)}
+            </optgroup>)}
+          </Select>
         </div>
       </aside>
 
       <main className="dashboard-content">
-        <Heading title={tab[1]}>
-          {area === 'overview' ? 'Suivez les inscriptions, les visites et les récompenses de votre commerce.' : undefined}
-        </Heading>
+        <PageHeader title={tab[1]} description={sectionDescriptions[area]}
+          actions={tenantId && area === 'overview' && <a className="button primary" href="/dashboard/scanner"><QrCode size={18}/> Scanner une carte</a>}/>
 
         {!tenantId ? (
           <Empty>Aucun espace commerce associé à ce compte utilisateur.</Empty>
@@ -713,9 +741,39 @@ export function Admin({ toast }) {
   const [area, setArea] = useState('businesses')
   const { data, error } = useData('/admin?v=' + version)
   const [busy, submit] = useAction(toast, () => setVersion(value => value + 1))
+  const [confirmation, setConfirmation] = useState(null)
+  const [confirmError, setConfirmError] = useState('')
+  const [confirmBusy, setConfirmBusy] = useState(false)
 
   function update(event, path, body) {
     void submit(event, () => api('/admin/' + path, 'PATCH', body), 'Modification enregistrée.')
+  }
+
+  function changeStatus(event, item, kind) {
+    event.preventDefault()
+    const path = kind + '/' + item.id
+    if (!item.active) {
+      update(event, path, { active: true })
+      return
+    }
+    setConfirmError('')
+    setConfirmation({ path, item, business: kind === 'businesses' })
+  }
+
+  async function confirmStatus(event) {
+    event.preventDefault()
+    setConfirmBusy(true)
+    setConfirmError('')
+    try {
+      await api('/admin/' + confirmation.path, 'PATCH', { active: false })
+      setConfirmation(null)
+      setVersion(value => value + 1)
+      toast('Modification enregistrée.')
+    } catch (err) {
+      setConfirmError(err.message)
+    } finally {
+      setConfirmBusy(false)
+    }
   }
 
   const adminTabs = [
@@ -726,20 +784,19 @@ export function Admin({ toast }) {
   ]
 
   return (
-    <main className="page stack">
-      <Heading title="Administration Fidelosh"/>
+    <main className="page admin-page stack">
+      <Heading title="Administration Fidelosh">Gérez les commerces, les comptes et les abonnements.</Heading>
       <ErrorNote error={error}/>
       {!data && !error && <Loading/>}
       {data && (
         <>
           <Metrics metrics={data.metrics}/>
-          <nav className="tabs" aria-label="Sections d’administration">
+          <nav className="tabs admin-tabs" aria-label="Sections d’administration">
             {adminTabs.map(tab => (
               <Button
                 key={tab.id}
-                variant={area === tab.id ? 'primary' : 'secondary'}
-                pill
-                size="sm"
+                variant="quiet"
+                aria-pressed={area === tab.id}
                 onClick={() => setArea(tab.id)}
               >
                 {tab.label}
@@ -776,7 +833,7 @@ export function Admin({ toast }) {
                       </select>
                       <Button variant="secondary" pill size="sm" disabled={busy}>Attribuer</Button>
                     </form>
-                    <form onSubmit={event => update(event, 'businesses/' + item.id, { active: !item.active })}>
+                    <form onSubmit={event => changeStatus(event, item, 'businesses')}>
                       <Button variant={item.active ? 'danger' : 'secondary'} pill size="sm" disabled={busy}>
                         {item.active ? 'Suspendre' : 'Activer'}
                       </Button>
@@ -796,7 +853,7 @@ export function Admin({ toast }) {
                       <small>{item.email}</small>
                     </div>
                     <span className="tag">{item.role}</span>
-                    <form onSubmit={event => update(event, 'users/' + item.id, { active: !item.active })}>
+                    <form onSubmit={event => changeStatus(event, item, 'users')}>
                       <Button variant="secondary" pill size="sm" disabled={busy}>
                         {item.active ? 'Désactiver' : 'Activer'}
                       </Button>
@@ -838,7 +895,7 @@ export function Admin({ toast }) {
               <>
                 <h2>Journal d’audit système</h2>
                 {data.logs.length === 0 && <Empty>Aucun événement dans le journal d’audit.</Empty>}
-                <div className="table-wrap">
+                <div className="table-wrap" tabIndex={0} role="region" aria-label="Journal d’audit">
                   <table>
                     <thead>
                       <tr>
@@ -865,6 +922,13 @@ export function Admin({ toast }) {
           </section>
         </>
       )}
+      {confirmation && <ConfirmDialog
+        title={confirmation.business ? 'Suspendre le commerce' : 'Désactiver le compte'}
+        description={confirmation.business
+          ? confirmation.item.name + ' ne pourra plus accueillir de nouveaux clients ni enregistrer de transactions.'
+          : confirmation.item.name + ' ne pourra plus se connecter.'}
+        error={confirmError} busy={confirmBusy}
+        onCancel={() => setConfirmation(null)} onConfirm={confirmStatus}/>}
     </main>
   )
 }

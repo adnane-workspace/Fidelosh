@@ -58,34 +58,27 @@ export function Input({ label, error, hint, icon: Icon, className = '', id, ...p
 }
 
 export function Field({ label, ...props }) {
-  return <label className="field">{label}<input {...props}/></label>
+  return <label className="field"><span>{label}</span><input {...props}/></label>
 }
 
 export function Select({ label, children, error, id, className = '', ...props }) {
-  const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined)
+  const generatedId = useId()
+  const selectId = id || generatedId
   return (
     <label className={'field ' + className}>
-      {label}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+      <span>{label}</span>
+      <div className="select-control">
         <select
           id={selectId}
-          style={{
-            width: '100%',
-            minHeight: '44px',
-            padding: '0.6rem 2.2rem 0.6rem 0.85rem',
-            border: error ? '1px solid var(--status-error)' : '1px solid var(--border)',
-            borderRadius: 'var(--radius-lg)',
-            background: '#ffffff',
-            color: 'var(--text-primary)',
-            appearance: 'none',
-          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? selectId + '-error' : undefined}
           {...props}
         >
           {children}
         </select>
-        <ChevronDown size={16} style={{ position: 'absolute', insetInlineEnd: '12px', pointerEvents: 'none', color: 'var(--text-secondary)' }} />
+        <ChevronDown size={16} aria-hidden="true"/>
       </div>
-      {error && <small style={{ color: 'var(--status-error)' }}>{error}</small>}
+      {error && <small id={selectId + '-error'} className="field-error">{error}</small>}
     </label>
   )
 }
@@ -119,13 +112,36 @@ export function Drawer({ isOpen, onClose, title, children, position = 'right' })
   )
 }
 
+export function ConfirmDialog({ title, description, error, onCancel, onConfirm, busy }) {
+  const ref = useRef(null)
+  const labelId = useId()
+  const descriptionId = useId()
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog ref={ref} className="confirm-dialog" aria-labelledby={labelId} aria-describedby={descriptionId}
+      onCancel={event => { event.preventDefault(); if (!busy) onCancel() }}>
+      <h2 id={labelId}>{title}</h2>
+      <p id={descriptionId}>{description}</p>
+      <ErrorNote error={error}/>
+      <form className="actions" onSubmit={onConfirm}>
+        <Button type="button" variant="secondary" autoFocus onClick={onCancel} disabled={busy}>Annuler</Button>
+        <Button type="submit" variant="danger" loading={busy}>Confirmer</Button>
+      </form>
+    </dialog>
+  )
+}
+
 export function Pagination({ page, setPage, next }) {
   return (
     <div className="pagination">
       <Button variant="secondary" size="sm" aria-label="Page précédente" disabled={page <= 1} onClick={() => setPage(page - 1)}>
         <ChevronLeft size={16}/>
       </Button>
-      <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Page {page}</span>
+      <span className="page-counter" aria-live="polite">Page {page}</span>
       <Button variant="secondary" size="sm" aria-label="Page suivante" disabled={!next} onClick={() => setPage(page + 1)}>
         <ChevronRight size={16}/>
       </Button>
@@ -203,8 +219,8 @@ export function StatCard({ label, value, icon: Icon, trend, className = '' }) {
 
 export function SearchBar({ value, onChange, placeholder = 'Rechercher…', onClear }) {
   return (
-    <label className="search" style={{ position: 'relative' }}>
-      <Search size={17} />
+    <div className="search">
+      <Search size={17} aria-hidden="true"/>
       <input
         type="search"
         aria-label="Rechercher"
@@ -216,19 +232,19 @@ export function SearchBar({ value, onChange, placeholder = 'Rechercher…', onCl
         <button
           type="button"
           onClick={onClear}
-          style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0, display: 'flex', color: 'var(--text-muted)' }}
+          className="search-clear"
           aria-label="Effacer la recherche"
         >
           <X size={15} />
         </button>
       )}
-    </label>
+    </div>
   )
 }
 
 export function PageHeader({ kicker, title, description, children, actions }) {
   return (
-    <header className="heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+    <header className="heading">
       <div>
         {kicker && <p className="eyebrow">{kicker}</p>}
         <h1>{title}</h1>
@@ -318,7 +334,7 @@ export function LoyaltyCard({ card, rewards = [], showQR = false }) {
 
 export function Transactions({ items = [], detailed = false }) {
   return items.length ? (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Transactions">
       <table>
         <thead>
           <tr>

@@ -1,7 +1,7 @@
 import { useData } from './use-data.js'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CircleCheck, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { api, home, segments } from './api.js'
 import { Button, ErrorNote, Loading } from './components.jsx'
 import { AuthPage, BusinessPublic, Landing, Wallet } from './public.jsx'
@@ -45,9 +45,17 @@ function App() {
     }
   }
   return <>
+    <a className="skip-link" href="#contenu">Aller au contenu</a>
     <SiteNavbar view={view} user={user} onLogout={logout}/>
-    <Suspense fallback={<main className="narrow"><Loading/></main>}>{screen}</Suspense>
-    {notification && <div className={'toast ' + (notification.failure ? 'toast-error' : '')} role={notification.failure ? 'alert' : 'status'}><CircleCheck size={19}/>{notification.message}
+    <div id="contenu" tabIndex={-1}>
+      <Suspense fallback={<main className="narrow"><Loading/></main>}>{screen}</Suspense>
+    </div>
+    {(!view || view === 'b') && (
+      <footer className="site-footer"><a href="/">Fidelosh</a><a href={user ? home(user) : '/login'}>{user ? 'Mon espace' : 'Se connecter'}</a></footer>
+    )}
+    {notification && <div className={'toast ' + (notification.failure ? 'toast-error' : '')} role={notification.failure ? 'alert' : 'status'}>
+      {notification.failure ? <CircleAlert size={19} aria-hidden="true"/> : <CircleCheck size={19} aria-hidden="true"/>}
+      {notification.message}
       <Button variant="quiet" onClick={() => setNotification(null)} aria-label="Fermer"><X size={16}/></Button></div>}
   </>
 }

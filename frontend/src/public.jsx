@@ -212,6 +212,7 @@ export function BusinessPublic({ slug, action, user }) {
 
   return (
     <main className="narrow merchant-public" style={{ '--merchant': business.color }}>
+      {['register', 'login'].includes(action) && <Back href={'/b/' + slug}>Voir le programme</Back>}
       <div className="public-brand">
         <span className="merchant-logo">
           {business.logo ? <img src={business.logo} alt={business.name}/> : <Coffee/>}
@@ -290,7 +291,7 @@ export function Wallet({ id, toast }) {
   }
 
   return (
-    <main className={id ? 'narrow wallet-detail' : 'page'}>
+    <main className={id ? 'page wallet-detail' : 'page wallet-home'}>
       {id && <Back href="/wallet">Mon portefeuille</Back>}
       <Heading title={id ? data?.card.business ?? 'Ma carte' : 'Mon portefeuille'}>
         {id ? data?.card.program : 'Retrouvez vos cartes de fidélité et leurs récompenses à portée de main.'}
@@ -298,7 +299,8 @@ export function Wallet({ id, toast }) {
       <ErrorNote error={error}/>
       {!data && !error && <Loading/>}
       {data && (id ? (
-        <>
+        <div className="wallet-detail-grid">
+          <div className="wallet-card-column">
           <LoyaltyCard card={data.card} rewards={data.card.archived_at ? [] : data.rewards}
             showQR={!data.card.archived_at && data.card.business_active && data.card.program_active}/>
           {data.card.kind === 'points' && data.card.program_active && data.card.business_active && (
@@ -328,9 +330,11 @@ export function Wallet({ id, toast }) {
               )}
             </div>
           )}
+          </div>
+          <div className="wallet-information">
           {!data.card.archived_at && <section className="panel">
             <h2>Récompenses du programme</h2>
-            {data.rewards.map(reward => (
+            {data.rewards.length ? data.rewards.map(reward => (
               <div className="reward-row" key={reward.id}>
                 <Gift size={18} style={{ color: 'var(--accent)' }}/>
                 <div>
@@ -341,7 +345,7 @@ export function Wallet({ id, toast }) {
                   {data.card.balance >= reward.cost ? 'Prêt à utiliser' : 'À débloquer'}
                 </span>
               </div>
-            ))}
+            )) : <Empty>Aucune récompense disponible pour ce programme.</Empty>}
           </section>}
           <section className="panel">
             <h2>Historique des transactions</h2>
@@ -359,7 +363,8 @@ export function Wallet({ id, toast }) {
               ))}
             </details>
           )}
-        </>
+          </div>
+        </div>
       ) : data.length ? (
         <div className="wallet-grid">
           {data.map(card => (
