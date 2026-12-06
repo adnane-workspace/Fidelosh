@@ -1,0 +1,2 @@
+ALTER TABLE "loyalty_programs" ADD COLUMN "points_per_spend" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "loyalty_programs" ADD CONSTRAINT "loyalty_programs_points_per_spend_valid" CHECK (points_per_spend between 1 and 10000 and (kind = 'points' or points_per_spend = 1));

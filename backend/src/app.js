@@ -18,9 +18,10 @@ const branding = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i).default('#087755'),
   logo: z.url({ protocol: /^https$/ }).max(1000).nullable().default(null),
 })
+const pointsPerSpend = z.number().int().min(1).max(10000)
 const programInput = z.object({
   name, kind: z.enum(['points', 'stamps']), spendMinor: z.number().int().min(1).max(1000000),
-  reward: name, cost: z.number().int().min(1).max(1000000),
+  pointsPerSpend: pointsPerSpend.default(1), reward: name, cost: z.number().int().min(1).max(1000000),
 })
 const mutation = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('earn'), amount: z.number().int().min(1).max(10000000) }),
@@ -71,7 +72,7 @@ function tenant() {
 }
 
 const cardView = sql`select c.id,c.tenant_id,c.program_id,c.code,c.balance,c.user_id,c.archived_at,
-  u.name as customer,p.name as program,p.kind,p.spend_minor,(p.active and c.archived_at is null) as program_active,p.google_class_id,
+  u.name as customer,p.name as program,p.kind,p.spend_minor,p.points_per_spend,(p.active and c.archived_at is null) as program_active,p.google_class_id,
   b.id as business_id,b.name as business,b.logo,b.color,b.slug,b.active as business_active
   from loyalty_cards c join users u on u.id=c.user_id
   join loyalty_programs p on p.id=c.program_id join businesses b on b.id=p.business_id`
@@ -176,7 +177,7 @@ export function createApp() {
   app.get('/api/public/:slug', async (req, res) => {
     const business = required(await one(sql`select id,name,description,logo,color,category,slug from businesses
       where slug=${req.params.slug} and active`))
-    const programs = await rows(sql`select id,name,kind,spend_minor from loyalty_programs where business_id=${business.id} and active order by created_at`)
+    const programs = await rows(sql`select id,name,kind,spend_minor,points_per_spend from loyalty_programs where business_id=${business.id} and active order by created_at`)
     for (const program of programs) program.rewards = await catalog(program.id)
     const membership = req.user?.role === 'customer' ? await one(sql`select id from loyalty_cards
       where business_id=${business.id} and user_id=${req.user.id} and archived_at is null`) : null
@@ -278,8 +279,8 @@ export function createApp() {
     const input = programInput.extend({ businessId: uuid }).parse(req.body)
     const program = await db.transaction(async connection => {
       required(await one(sql`select id from businesses where tenant_id=${req.tenant} and id=${input.businessId}`, connection))
-      const program = await one(sql`insert into loyalty_programs (tenant_id,business_id,name,kind,spend_minor) values
-        (${req.tenant},${input.businessId},${input.name},${input.kind},${input.spendMinor}) returning *`, connection)
+      const program = await one(sql`insert into loyalty_programs (tenant_id,business_id,name,kind,spend_minor,points_per_spend) values
+        (${req.tenant},${input.businessId},${input.name},${input.kind},${input.spendMinor},${input.kind === 'stamps' ? 1 : input.pointsPerSpend}) returning *`, connection)
       await connection.execute(sql`insert into rewards (tenant_id,program_id,name,cost) values
         (${req.tenant},${program.id},${input.reward},${input.cost})`)
       await enqueueGoogleProgram(connection, program.id)
@@ -289,10 +290,10 @@ export function createApp() {
     res.status(201).json(program)
   })
   app.patch(root + '/programs/:id', tenant(), async (req, res) => {
-    const input = z.object({ name, active: z.boolean(), spendMinor: z.number().int().min(1).max(1000000) }).parse(req.body)
+    const input = z.object({ name, active: z.boolean(), spendMinor: z.number().int().min(1).max(1000000), pointsPerSpend: pointsPerSpend.optional() }).parse(req.body)
     const program = await db.transaction(async connection => {
       const result = required(await one(sql`update loyalty_programs set name=${input.name},active=${input.active},
-        spend_minor=${input.spendMinor},updated_at=now() where id=${uuid.parse(req.params.id)} and tenant_id=${req.tenant} returning *`, connection))
+        spend_minor=${input.spendMinor},points_per_spend=case when kind='stamps' then 1 else coalesce(${input.pointsPerSpend ?? null},points_per_spend) end,updated_at=now() where id=${uuid.parse(req.params.id)} and tenant_id=${req.tenant} returning *`, connection))
       await enqueueGoogleProgram(connection, result.id)
       await queueProgram(connection, result.id)
       await audit(connection, req.user.id, req.tenant, 'program.updated', { id: result.id })
@@ -388,7 +389,7 @@ export async function transact(tenantId, code, actor, key, input, database = db)
     required(await one(sql`select id from merchants where id=${tenantId} and owner_id=${actor.id} for share`, connection))
 
     await connection.execute(sql`select pg_advisory_xact_lock(hashtextextended(${tenantId + ':' + key},0))`)
-    const card = required(await one(sql`select c.*,p.kind,p.spend_minor,p.active as program_active,b.active as business_active
+    const card = required(await one(sql`select c.*,p.kind,p.spend_minor,p.points_per_spend,p.active as program_active,b.active as business_active
       from loyalty_cards c join loyalty_programs p on p.id=c.program_id join businesses b on b.id=p.business_id
       where c.tenant_id=${tenantId} and c.code=${code} and c.archived_at is null for update of c for share of p,b`, connection))
     const fingerprint = digest(JSON.stringify([card.id, actor.id, input]))
@@ -402,7 +403,7 @@ export async function transact(tenantId, code, actor, key, input, database = db)
     const reward = input.kind === 'redeem' ? required(await one(sql`select id,cost,name from rewards where id=${input.rewardId}
       and program_id=${card.program_id} and tenant_id=${tenantId} for share`, connection)) : null
     if (card.kind === 'stamps' && input.kind === 'earn' && input.amount > 100) fail(400, 'Le nombre de tampons doit être compris entre 1 et 100.')
-    const delta = reward ? -reward.cost : earning(card.kind, input.amount, card.spend_minor)
+    const delta = reward ? -reward.cost : earning(card.kind, input.amount, card.spend_minor, card.points_per_spend)
     const balance = card.balance + delta
     if (delta === 0) fail(422, 'Montant insuffisant pour gagner un point.')
     if (balance < 0) fail(409, 'Solde insuffisant.')

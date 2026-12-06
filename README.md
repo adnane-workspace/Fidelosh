@@ -48,7 +48,7 @@ Un client reçoit une seule carte active par commerce. Un nouveau scan du QR du 
 - `frontend/src` contient la vitrine, les pages publiques personnalisées, le portefeuille, les espaces commerce et administration et le scanner.
 - `backend/src/app.js` applique les permissions et contient les routes REST. Le marchand peut utiliser le scanner uniquement pour les cartes de ses commerces. Le portefeuille regroupe une carte active par commerce. Si plusieurs cartes existaient, la migration privilégie un programme actif puis la carte la plus ancienne. Les autres cartes et leurs soldes restent consultables dans l’historique de ce commerce.
 - `backend/src/db/schema.js` contient les tables et leurs relations. Les migrations dans `backend/drizzle` ajoutent notamment les contraintes d’isolation relationnelle et les déclencheurs protégeant l’historique.
-- Pour chaque crédit ou échange, la transaction PostgreSQL vérifie le rôle et le commerce, verrouille la carte, contrôle la clé d’idempotence, écrit le mouvement et planifie la synchronisation Wallet. Les montants sont en centimes de MAD et les points sont arrondis à l’entier inférieur par achat.
+- Pour chaque crédit ou échange, la transaction PostgreSQL vérifie le rôle et le commerce, verrouille la carte, contrôle la clé d’idempotence, écrit le mouvement et planifie la synchronisation Wallet. Le marchand configure le nombre de points et le montant en DH de la tranche. L’API utilise des centimes et crédite les tranches complètes par achat.
 - La langue par défaut est le français. `VITE_LOCALE=ar` active la direction RTL et les formats arabes pour préparer la traduction. Les textes de l’interface restent en français.
 
 ## Vérifications

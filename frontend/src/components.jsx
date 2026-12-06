@@ -812,7 +812,7 @@ export function QR({ value, alt, size = 156 }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
     let current = true
-    QRCode.toDataURL(value, { width: size * 2, margin: 3, errorCorrectionLevel: 'M' })
+    QRCode.toDataURL(value, { width: size * 2, margin: 4, errorCorrectionLevel: 'M' })
       .then(data => { if (current) setUrl(data) })
       .catch(() => { if (current) setUrl('') })
     return () => { current = false }
@@ -821,7 +821,9 @@ export function QR({ value, alt, size = 156 }) {
 }
 
 export function LoyaltyCard({ card, rewards = [], showQR = false }) {
-  const target = rewards.find(reward => reward.cost > card.balance) ?? rewards.at(-1)
+  const target = rewards.reduce((next, reward) => !next || reward.cost < next.cost ? reward : next, null)
+  const remaining = target ? Math.max(0, target.cost - card.balance) : 0
+  const singularUnit = card.kind === 'stamps' ? 'tampon' : 'point'
   const percentage = target ? Math.min(100, (card.balance / target.cost) * 100) : 0
   const stampCells = card.kind === 'stamps' && target?.cost <= 15
   return (
@@ -831,7 +833,7 @@ export function LoyaltyCard({ card, rewards = [], showQR = false }) {
         <div><strong>{card.business}</strong><small>{card.program}</small></div>
         <span className="card-symbol"><BadgeCheck size={26}/></span>
       </div>
-      <div className="loyalty-balance"><strong>{number.format(card.balance)}</strong> {units(card.kind)}</div>
+      <div className="loyalty-balance"><strong>{number.format(card.balance)}</strong> {card.balance === 1 ? singularUnit : units(card.kind)}</div>
       {target && (stampCells
         ? <div className="stamp-grid" aria-label={card.balance + ' tampons sur ' + target.cost}>
             {Array.from({ length: target.cost }, (_, i) => (
@@ -841,14 +843,26 @@ export function LoyaltyCard({ card, rewards = [], showQR = false }) {
             ))}
           </div>
         : <progress max="100" value={percentage} aria-label="Progression vers la prochaine récompense"/>)}
-      {target && <small style={{ fontWeight: 600 }}>{card.balance >= target.cost ? '🎉 Récompense disponible !' : 'Prochaine récompense · ' + target.name}</small>}
+      {target && (
+        <div className="card-reward">
+          <small>{remaining ? 'Prochaine récompense' : 'Récompense disponible'}</small>
+          <strong>{target.name}</strong>
+          <small>{remaining
+            ? 'Il vous manque ' + number.format(remaining) + ' ' + (remaining === 1 ? singularUnit : units(card.kind))
+              + ' sur ' + number.format(target.cost)
+            : 'À demander en caisse'}</small>
+        </div>
+      )}
       <div className="card-footer"><span>{card.customer}</span><span title={card.id}>{card.id.slice(0, 8).toUpperCase()}</span></div>
       {showQR && (
-        <div className="card-qr">
-          <QR value={'fidelosh:' + card.code} alt="QR code de votre carte de fidélité"/>
-          <small>Présentez ce code en caisse.</small>
-          <details className="card-code"><summary>Afficher le code de secours</summary><code>{'fidelosh:' + card.code}</code></details>
-        </div>
+        <details className="card-presentation">
+          <summary className="button primary"><QrCode size={18} aria-hidden="true"/> Présenter ma carte</summary>
+          <div className="card-qr">
+            <QR value={'fidelosh:' + card.code} alt="QR code de votre carte de fidélité" size={216}/>
+            <small>Présentez ce code en caisse.</small>
+            <details className="card-code"><summary>Afficher le code de secours</summary><code>{'fidelosh:' + card.code}</code></details>
+          </div>
+        </details>
       )}
     </article>
   )

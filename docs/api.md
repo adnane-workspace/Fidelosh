@@ -28,8 +28,8 @@ Préfixe `/tenants/:tenant`. Les routes de gestion sont réservées au marchand 
 | GET / POST `/businesses` | Lister les commerces ou créer un commerce. |
 | PATCH `/businesses/:id` | Modifier l’identité visuelle avec l’objet commerce. |
 | GET `/businesses/:id/qr` | Télécharger le QR public au format PNG. |
-| GET / POST `/programs` | Lister ou créer avec `businessId`, `name`, `kind` (`points`, `stamps`), `spendMinor`, `reward` et `cost`. Utilisez `spendMinor: 1` pour les tampons. |
-| PATCH `/programs/:id` | Enregistrer `name`, `active` et `spendMinor`. |
+| GET / POST `/programs` | Lister ou créer avec `businessId`, `name`, `kind` (`points`, `stamps`), `spendMinor`, `reward` et `cost`. Pour les points, `pointsPerSpend` vaut 1 par défaut. Utilisez `spendMinor: 1` pour les tampons. |
+| PATCH `/programs/:id` | Enregistrer `name`, `active`, `spendMinor` et, pour un programme à points, modifier `pointsPerSpend`. Chaque tranche complète rapporte ce nombre de points sur les nouveaux achats. |
 | POST `/programs/:id/rewards` | Ajouter une récompense avec `name` et `cost`. |
 | PATCH `/programs/:id/rewards/:reward` | Modifier le nom ou le seuil de la récompense avec `name` et `cost`. |
 | GET `/customers` | Liste paginée. Paramètres `q`, `sort` et `page`. |

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, uniqueIndex, index, foreignKey } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, uniqueIndex, index, foreignKey, check } from 'drizzle-orm/pg-core'
 
 const id = () => uuid('id').defaultRandom().primaryKey()
 const created = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
@@ -26,9 +26,9 @@ export const businesses = pgTable('businesses', {
 }, t => [unique().on(t.tenantId, t.id)])
 export const programs = pgTable('loyalty_programs', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), businessId: uuid('business_id').notNull(),
-  name: text().notNull(), kind: text().notNull(), spendMinor: integer('spend_minor').notNull(), googleClassId: text('google_class_id').unique(),
+  name: text().notNull(), kind: text().notNull(), spendMinor: integer('spend_minor').notNull(), pointsPerSpend: integer('points_per_spend').default(1).notNull(), googleClassId: text('google_class_id').unique(),
   active: boolean().default(true).notNull(), createdAt: created(), updatedAt: updated(),
-}, t => [unique().on(t.tenantId, t.id), unique().on(t.tenantId, t.businessId, t.id), index().on(t.businessId), foreignKey({ columns: [t.tenantId,t.businessId], foreignColumns: [businesses.tenantId,businesses.id] })])
+}, t => [unique().on(t.tenantId, t.id), unique().on(t.tenantId, t.businessId, t.id), index().on(t.businessId), check('loyalty_programs_points_per_spend_valid', sql`points_per_spend between 1 and 10000 and (kind = 'points' or points_per_spend = 1)`), foreignKey({ columns: [t.tenantId,t.businessId], foreignColumns: [businesses.tenantId,businesses.id] })])
 export const rewards = pgTable('rewards', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), programId: uuid('program_id').notNull(),
   name: text().notNull(), cost: integer().notNull(), createdAt: created(), updatedAt: updated(),

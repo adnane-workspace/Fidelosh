@@ -573,7 +573,11 @@ body:has(.drawer[open]) { overflow: hidden; }
   font-weight: 700;
 }
 .card-qr { display: grid; justify-items: center; gap: .6rem; margin-block-start: 1.1rem; }
-.card-qr img { border-radius: 12px; box-shadow: var(--shadow-subtle); }
+.card-qr img { max-width: 100%; height: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-subtle); background: var(--surface-card); }
+.card-reward { display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
+.card-presentation { margin-block-start: var(--space-4); }
+.card-presentation > summary { width: 100%; list-style: none; }
+.card-presentation > summary::-webkit-details-marker { display: none; }
 .card-code { min-width: 0; width: 100%; text-align: center; }
 .card-code code { display: block; overflow-wrap: anywhere; margin-block-start: var(--space-2); }
 .reward-row, .admin-row {

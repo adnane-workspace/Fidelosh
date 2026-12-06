@@ -14,7 +14,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { api, categories, date, units } from './api.js'
+import { api, categories, date, pointsRule, units } from './api.js'
 import {
   Brand,
   Button,
@@ -186,9 +186,17 @@ function useAction(toast, reload) {
   ]
 }
 
-function Programs({ base, rewardsOnly, toast, reload }) {
+function PointsFields({ program }) {
+  return <>
+    <Field label="Points gagnés par tranche" name="pointsPerSpend" type="number" min="1" max="10000"
+      step="1" defaultValue={program?.points_per_spend ?? 1} required/>
+    <Field label="Montant de la tranche en DH" name="rate" type="number" min=".01" max="10000"
+      step=".01" defaultValue={program ? program.spend_minor / 100 : 10} required/>
+  </>
+}
+
+function Programs({ base, businessId, rewardsOnly, toast, reload }) {
   const { data: programs, error } = useData(base + '/programs')
-  const { data: businesses } = useData(base + '/businesses')
   const [kind, setKind] = useState('stamps')
   const [busy, submit] = useAction(toast, reload)
 
@@ -196,7 +204,7 @@ function Programs({ base, rewardsOnly, toast, reload }) {
     <>
       <ErrorNote error={error}/>
       {!programs && !error && <Loading/>}
-      {!rewardsOnly && businesses?.length > 0 && (
+      {!rewardsOnly && businessId && (
         <section className="panel">
           <h2>Créer un nouveau programme</h2>
           <form
@@ -207,7 +215,9 @@ function Programs({ base, rewardsOnly, toast, reload }) {
                 fields =>
                   api(base + '/programs', 'POST', {
                     ...fields,
+                    businessId,
                     spendMinor: kind === 'stamps' ? 1 : Math.round(Number(fields.rate) * 100),
+                    pointsPerSpend: kind === 'stamps' ? 1 : Number(fields.pointsPerSpend),
                     cost: Number(fields.cost),
                   }),
                 'Programme créé avec succès.',
@@ -216,16 +226,11 @@ function Programs({ base, rewardsOnly, toast, reload }) {
             }
           >
             <Field label="Nom du programme" name="name" minLength={2} required/>
-            <Select label="Commerce associé" name="businessId">
-              {businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
             <Select label="Type de fidélité" name="kind" value={kind} onChange={event => setKind(event.target.value)}>
               <option value="stamps">Tampons de passage</option>
               <option value="points">Points sur dépenses</option>
             </Select>
-            {kind === 'points' && (
-              <Field label="Montant en MAD pour 1 point" name="rate" type="number" step=".01" min=".01" required/>
-            )}
+            {kind === 'points' && <PointsFields/>}
             <Field label="Première récompense" name="reward" minLength={2} required/>
             <Field label="Seuil de déblocage" name="cost" type="number" min="1" required/>
             <Button pill disabled={busy}>Créer le programme</Button>
@@ -239,6 +244,7 @@ function Programs({ base, rewardsOnly, toast, reload }) {
             <div>
               <span className="tag">{item.business} · {units(item.kind)}</span>
               <h2>{item.name}</h2>
+              {item.kind === 'points' && <p className="muted">{pointsRule(item)}</p>}
             </div>
             <span className={'tag ' + (item.active ? '' : 'neutral')}>
               {item.active ? 'Actif' : 'Désactivé'}
@@ -310,6 +316,7 @@ function Programs({ base, rewardsOnly, toast, reload }) {
                         name: fields.name,
                         active: fields.active === 'true',
                         spendMinor: item.kind === 'stamps' ? 1 : Math.round(Number(fields.rate) * 100),
+                        pointsPerSpend: item.kind === 'stamps' ? 1 : Number(fields.pointsPerSpend),
                       }),
                     'Programme mis à jour.'
                   )
@@ -320,17 +327,7 @@ function Programs({ base, rewardsOnly, toast, reload }) {
                   <option value="true">Actif</option>
                   <option value="false">Désactivé</option>
                 </Select>
-                {item.kind === 'points' && (
-                  <Field
-                    label="Montant en MAD pour 1 point"
-                    name="rate"
-                    type="number"
-                    step=".01"
-                    min=".01"
-                    defaultValue={item.spend_minor / 100}
-                    required
-                  />
-                )}
+                {item.kind === 'points' && <PointsFields program={item}/>}
                 <Button pill disabled={busy}>Enregistrer les modifications</Button>
               </form>
             </details>
@@ -634,6 +631,13 @@ export function Dashboard({ tenants, section, toast }) {
   const reload = () => setVersion(value => value + 1)
   const base = '/tenants/' + tenantId
   const area = tab[0]
+  const { data: businesses, error: businessesError } = useData(
+    tenantId && area === 'programs' ? base + '/businesses' : null
+  )
+  const [selectedBusinessId, setSelectedBusinessId] = useState('')
+  const businessId = businesses?.find(business => business.id === selectedBusinessId)?.id
+    ?? businesses?.find(business => business.active)?.id
+    ?? businesses?.[0]?.id
 
   return (
     <div className="dashboard">
@@ -656,6 +660,12 @@ export function Dashboard({ tenants, section, toast }) {
           </div>
           <ChevronDown size={14}/>
         </div>
+        {businesses?.length > 1 && (
+          <Select label="Commerce du tableau de bord" value={businessId}
+            onChange={event => setSelectedBusinessId(event.target.value)}>
+            {businesses.map(business => <option key={business.id} value={business.id}>{business.name}</option>)}
+          </Select>
+        )}
         <nav aria-label="Espace commerce">
           {links.map(([key, label, Icon]) => (
             <a key={key} href={'/dashboard/' + key} aria-current={key === area ? 'page' : undefined}>
@@ -681,7 +691,10 @@ export function Dashboard({ tenants, section, toast }) {
             {area === 'overview' && <Overview base={base}/>}
             {['customers', 'transactions'].includes(area) && <Listing base={base} section={area}/>}
             {['programs', 'rewards'].includes(area) && (
-              <Programs base={base} rewardsOnly={area === 'rewards'} toast={toast} reload={reload}/>
+              <>
+                <ErrorNote error={businessesError}/>
+                <Programs base={base} businessId={businessId} rewardsOnly={area === 'rewards'} toast={toast} reload={reload}/>
+              </>
             )}
             {['branding', 'settings'].includes(area) && (
               <Branding base={base} settings={area === 'settings'} toast={toast} reload={reload}/>

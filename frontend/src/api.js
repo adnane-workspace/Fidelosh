@@ -5,6 +5,11 @@ export const number = new Intl.NumberFormat(locale)
 export const date = value => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value))
 export const units = kind => kind === 'stamps' ? 'tampons' : 'points'
 
+export function pointsRule(program) {
+  const { points_per_spend: points, spend_minor: spend } = program
+  return number.format(points) + (points === 1 ? ' point' : ' points') + ' par tranche de ' + number.format(spend / 100) + ' DH'
+}
+
 export async function api(path, method = 'GET', body, key) {
   const response = await fetch('/api' + path, {
     method, headers: {

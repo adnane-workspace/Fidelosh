@@ -13,6 +13,6 @@ export async function verifyPassword(password, stored) {
   return timingSafeEqual(Buffer.from(candidate), Buffer.from(stored))
 }
 
-export function earning(kind, amount, rate) {
-  return Math.floor(amount / (kind === 'stamps' ? 1 : rate))
+export function earning(kind, amount, rate, pointsPerSpend = 1) {
+  return kind === 'stamps' ? amount : Math.floor(amount / rate) * pointsPerSpend
 }

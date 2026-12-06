@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import googleBadge from './assets/google-wallet-fr.svg'
 import { ChevronRight, Coffee, Gift, QrCode, Wallet as WalletIcon } from 'lucide-react'
-import { api, categories, home, units } from './api.js'
+import { api, categories, home, pointsRule, units } from './api.js'
 import { Back, Button, Empty, ErrorNote, Field, Forward, Heading, Loading, LoyaltyCard, Select, Transactions, useData } from './components.jsx'
 
 function LoyaltyPreview() {
@@ -81,7 +81,7 @@ export function Auth({ mode, slug, selectedProgram }) {
   const register = mode === 'register'
   const login = mode === 'login'
   const labels = { customer: 'Client', merchant: 'Marchand', admin: 'Super administrateur' }
-  const { data: demo } = useData(login && !slug ? '/auth/demo' : null)
+  const { data: demo, error: demoError } = useData(login && !slug ? '/auth/demo' : null)
 
   function fillDemoCredentials(account) {
     setError('')
@@ -149,6 +149,9 @@ export function Auth({ mode, slug, selectedProgram }) {
           {busy ? 'En cours…' : title} <Forward/>
         </Button>
       </form>
+      {demoError && (
+        <ErrorNote error="Impossible de charger les comptes de démonstration. Réessayez en actualisant la page."/>
+      )}
       {demo?.accounts?.length > 0 && (
         <div className="demo-login">
           <p>Comptes de démonstration</p>
@@ -237,7 +240,7 @@ export function BusinessPublic({ slug, action, user }) {
                   <p>
                     {program.kind === 'stamps'
                       ? 'Cumulez des tampons à chaque passage éligible en caisse.'
-                      : '1 point par tranche de ' + (program.spend_minor / 100).toFixed(2) + ' MAD.'}
+                      : pointsRule(program) + '.'}
                   </p>
                   {program.rewards.map(reward => (
                     <small key={reward.id} className="program-reward">
@@ -295,7 +298,11 @@ export function Wallet({ id, toast }) {
       {!data && !error && <Loading/>}
       {data && (id ? (
         <>
-          <LoyaltyCard card={data.card} rewards={data.card.archived_at ? [] : data.rewards} showQR={!data.card.archived_at}/>
+          <LoyaltyCard card={data.card} rewards={data.card.archived_at ? [] : data.rewards}
+            showQR={!data.card.archived_at && data.card.business_active && data.card.program_active}/>
+          {data.card.kind === 'points' && data.card.program_active && data.card.business_active && (
+            <p className="muted">{pointsRule(data.card)}</p>
+          )}
           {data.card.archived_at ? (
             <p className="panel">Cette ancienne carte est archivée. Son solde et son historique restent consultables.</p>
           ) : (!data.card.business_active || !data.card.program_active) && (
@@ -321,7 +328,7 @@ export function Wallet({ id, toast }) {
             </div>
           )}
           {!data.card.archived_at && <section className="panel">
-            <h2>Récompenses disponibles</h2>
+            <h2>Récompenses du programme</h2>
             {data.rewards.map(reward => (
               <div className="reward-row" key={reward.id}>
                 <Gift size={18} style={{ color: 'var(--accent)' }}/>
