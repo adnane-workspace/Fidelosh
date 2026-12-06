@@ -12,10 +12,11 @@ export function customerRoutes(app) {
     const business = required(await one(sql`select id,name,description,logo,color,category,slug from businesses
       where slug=${req.params.slug} and active`))
     const programs = await rows(sql`select id,name,kind,spend_minor,points_per_spend from loyalty_programs where business_id=${business.id} and active order by created_at`)
-    const membershipPromise = req.user?.role === 'customer' ? one(sql`select id from loyalty_cards
-      where business_id=${business.id} and user_id=${req.user.id} and archived_at is null`) : null
+    const membershipPromise = req.user?.role === 'customer' ? one(sql`select c.id,p.kind from loyalty_cards c
+      join loyalty_programs p on p.id=c.program_id
+      where c.business_id=${business.id} and c.user_id=${req.user.id} and c.archived_at is null`) : null
     const [programsWithRewards, membership] = await Promise.all([withRewards(programs), membershipPromise])
-    res.json({ business, programs: programsWithRewards, cardId: membership?.id ?? null })
+    res.json({ business, programs: programsWithRewards, cardId: membership?.id ?? null, cardKind: membership?.kind ?? null })
   })
   app.post('/api/public/:slug/join', role('customer'), async (req, res) => {
     const program = uuid.parse(req.body?.programId)

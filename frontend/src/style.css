@@ -888,6 +888,53 @@ tbody tr:hover { background: rgba(13, 27, 42, 0.02); }
 .wallet-detail-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-6); align-items: start; }
 .wallet-card-column, .wallet-information { min-width: 0; display: grid; gap: var(--space-4); }
 .wallet-information .table-wrap { margin-block-start: var(--space-3); }
+.business-qr {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+.business-qr-preview {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.business-qr-preview img { display: block; width: 100%; height: auto; }
+.business-qr-details { min-width: 0; }
+#tickets { scroll-margin-block-start: var(--space-12); }
+.receipt-form, .receipt-photo { margin-block: var(--space-3); }
+.receipt-form input[type="file"] { padding: var(--space-2); }
+.receipt-form input::file-selector-button {
+  margin-inline-end: var(--space-2);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.receipt-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--border-subtle);
+}
+.receipt-history p { flex-basis: 100%; overflow-wrap: anywhere; }
+.receipt-feedback {
+  margin-block: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+  color: var(--accent-dark);
+}
+.receipt-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.receipt-review .tag { margin-block: var(--space-2); }
+.receipt-photo summary { cursor: pointer; color: var(--accent-dark); padding-block: var(--space-2); }
+.receipt-photo img { display: block; max-width: 100%; max-height: 440px; object-fit: contain; }
 .wallet-grid .loyalty-card { height: auto; }
 .merchant-public .public-brand { padding: var(--space-6); }
 .merchant-public .public-program h3 { margin-block: var(--space-3) var(--space-2); }
@@ -895,6 +942,9 @@ tbody tr:hover { background: rgba(13, 27, 42, 0.02); }
 .scanner-layout .scanner-form { padding-block-start: var(--space-4); border-block-start: 1px solid var(--border-subtle); }
 @media (max-width: 768px) {
   .wallet-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .business-qr { grid-template-columns: minmax(0, 1fr); }
+  .business-qr-preview { width: min(100%, 240px); margin-inline: auto; }
+  .receipt-review { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .hero-card .sample-card { transform: none; }
 }
 @media (max-width: 540px) {

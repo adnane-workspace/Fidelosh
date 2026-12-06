@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import googleBadge from './assets/google-wallet-fr.svg'
 import { ChevronRight, Coffee, Gift, QrCode, Wallet as WalletIcon } from 'lucide-react'
 import { api, categories, home, pointsRule, units } from './api.js'
+import { CustomerReceipts } from './receipts.jsx'
 import { Back, Button, Empty, ErrorNote, Field, Forward, Heading, Loading, LoyaltyCard, Select, Transactions } from './components.jsx'
 
 function LoyaltyPreview() {
@@ -73,7 +74,7 @@ export function Landing({ user }) {
   )
 }
 
-export function Auth({ mode, slug, selectedProgram }) {
+export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loginEmail, setLoginEmail] = useState('')
@@ -105,8 +106,9 @@ export function Auth({ mode, slug, selectedProgram }) {
         : await api('/auth/login', 'POST', { email: fields.email, password: fields.password })
       if (slug && account.role === 'customer' && selectedProgram) {
         const card = await api('/public/' + slug + '/join', 'POST', { programId: selectedProgram })
-        window.location.assign('/wallet/' + card.id)
-      } else window.location.assign(slug && account.role === 'customer' ? '/b/' + slug : home(account))
+        window.location.assign('/wallet/' + card.id + (receiptEnabled ? '#tickets' : ''))
+      } else if (merchant) window.location.assign('/dashboard/qr')
+      else window.location.assign(slug && account.role === 'customer' ? '/b/' + slug : home(account))
     } catch (failure) {
       setError(failure.message)
       setBusy(false)
@@ -187,7 +189,7 @@ export function BusinessPublic({ slug, action, user }) {
   const selected = new URLSearchParams(location.search).get('programme')
   const [failure, setFailure] = useState('')
   const [working, setWorking] = useState(false)
-  const cardPath = data?.cardId ? '/wallet/' + data.cardId : null
+  const cardPath = data?.cardId ? '/wallet/' + data.cardId + (data.cardKind === 'points' ? '#tickets' : '') : null
   useEffect(() => {
     if (cardPath) window.location.replace(cardPath)
   }, [cardPath])
@@ -199,7 +201,7 @@ export function BusinessPublic({ slug, action, user }) {
     setFailure('')
     try {
       const card = await api('/public/' + slug + '/join', 'POST', { programId: id })
-      window.location.assign('/wallet/' + card.id)
+      window.location.assign('/wallet/' + card.id + (programs.find(program => program.id === id)?.kind === 'points' ? '#tickets' : ''))
     } catch (err) {
       setFailure(err.message)
       setWorking(false)
@@ -225,7 +227,8 @@ export function BusinessPublic({ slug, action, user }) {
       {cardPath ? (
         <a className="button primary" href={cardPath}>Voir ma carte <Forward/></a>
       ) : ['register', 'login'].includes(action) ? (
-        <Auth mode={action} slug={slug} selectedProgram={selected}/>
+        <Auth mode={action} slug={slug} selectedProgram={selected}
+          receiptEnabled={programs.some(program => program.id === selected && program.kind === 'points')}/>
       ) : (
         <>
           <h2>Programmes de fidélité</h2>
@@ -251,7 +254,7 @@ export function BusinessPublic({ slug, action, user }) {
                   ))}
                 </div>
                 <Button pill disabled={working} onClick={() => join(program.id)}>
-                  Obtenir ma carte <Forward/>
+                  {program.kind === 'points' ? 'Ajouter un ticket' : 'Obtenir ma carte'} <Forward/>
                 </Button>
               </section>
             ))
@@ -332,6 +335,9 @@ export function Wallet({ id, toast }) {
           )}
           </div>
           <div className="wallet-information">
+          {data.card.kind === 'points' && (
+            <CustomerReceipts card={id} canSubmit={!data.card.archived_at && data.card.business_active && data.card.program_active}/>
+          )}
           {!data.card.archived_at && <section className="panel">
             <h2>Récompenses du programme</h2>
             {data.rewards.length ? data.rewards.map(reward => (

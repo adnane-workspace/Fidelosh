@@ -4,17 +4,20 @@ import {
   Building2,
   Camera,
   ChevronDown,
+  Download,
   Gift,
   LayoutDashboard,
   List,
   Palette,
   QrCode,
+  ReceiptText,
   Settings,
   Ticket,
   Users,
   Wallet,
 } from 'lucide-react'
 import { api, categories, date, pointsRule, units } from './api.js'
+import { MerchantReceipts } from './receipts.jsx'
 import {
   Brand,
   Button,
@@ -38,17 +41,19 @@ const links = [
   ['programs', 'Programmes', Ticket],
   ['customers', 'Clients', Users],
   ['transactions', 'Transactions', List],
+  ['receipts', 'Tickets de caisse', ReceiptText],
   ['rewards', 'Récompenses', Gift],
   ['scanner', 'Scanner QR', QrCode],
+  ['qr', 'QR du commerce', QrCode],
   ['branding', 'Identité visuelle', Palette],
   ['integrations', 'Intégrations Wallet', Wallet],
   ['settings', 'Paramètres', Settings],
 ]
 
 const navigationGroups = [
-  ['Activité', ['overview', 'scanner', 'customers', 'transactions']],
+  ['Activité', ['overview', 'scanner', 'customers', 'transactions', 'receipts']],
   ['Fidélité', ['programs', 'rewards']],
-  ['Configuration', ['branding', 'integrations', 'settings']],
+  ['Configuration', ['qr', 'branding', 'integrations', 'settings']],
 ]
 
 const sectionDescriptions = {
@@ -57,7 +62,9 @@ const sectionDescriptions = {
   rewards: 'Gérez les avantages et leurs seuils de déblocage.',
   customers: 'Retrouvez les clients inscrits à vos programmes.',
   transactions: 'Consultez les crédits et les récompenses utilisées.',
+  receipts: 'Vérifiez les tickets envoyés par les clients et validez les points de fidélité.',
   scanner: 'Scannez une carte client ou saisissez son code de secours.',
+  qr: 'Affichez le QR que vos clients scannent pour accéder à la page publique du commerce.',
   branding: 'Personnalisez la page publique et les cartes de chaque commerce.',
   integrations: 'Consultez les intégrations Wallet disponibles pour votre commerce.',
   settings: 'Gérez les informations et les liens publics de vos commerces.',
@@ -437,6 +444,53 @@ function Branding({ base, toast, reload, settings }) {
   )
 }
 
+function BusinessQR({ base }) {
+  const { data, error } = useData(base + '/businesses')
+  if (error) return <ErrorNote error={error}/>
+  if (!data) return <Loading/>
+  if (!data.length) return <Empty>Ajoutez un commerce dans Paramètres pour obtenir son QR.</Empty>
+  return data.map(business => <BusinessQRCard key={business.id} business={business} base={base}/>)
+}
+
+function BusinessQRCard({ business, base }) {
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const download = '/api' + base + '/businesses/' + business.id + '/qr'
+  const preview = download + '?view=inline'
+
+  return (
+    <section className="panel business-qr">
+      <div className="business-qr-preview">
+        {failed ? (
+          <div className="stack">
+            <ErrorNote error="Impossible de charger le QR du commerce."/>
+            <Button type="button" variant="secondary" onClick={() => { setFailed(false); setAttempt(value => value + 1) }}>Réessayer</Button>
+          </div>
+        ) : (
+          <img src={preview + '&retry=' + attempt} width="512" height="512"
+            alt={'QR de la page publique de ' + business.name} onError={() => setFailed(true)}/>
+        )}
+      </div>
+      <div className="stack business-qr-details">
+        <div>
+          <h2>{business.name}</h2>
+          {business.active ? (
+            <p className="muted">Affichez ce QR au comptoir pour que vos clients puissent le scanner.</p>
+          ) : (
+            <ErrorNote error="Ce commerce est suspendu. Sa page est indisponible pour les clients."/>
+          )}
+        </div>
+        <Field label="Lien de la page publique" type="url" readOnly value={business.public_url}/>
+        <div className="actions">
+          <a className="button primary" href={download} download><Download size={16} aria-hidden="true"/> Télécharger le QR</a>
+          <a className="button secondary" href={preview} target="_blank" rel="noreferrer">Voir le QR <External/></a>
+          <a className="button secondary" href={business.public_url} target="_blank" rel="noreferrer">Ouvrir la page publique <External/></a>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function Integrations() {
   const { data, error } = useData('/wallet/status')
   const modes = { live: 'Configuré & Actif', mock: 'Mode développement', disabled: 'Non configuré' }
@@ -710,13 +764,18 @@ export function Dashboard({ tenants, section, toast }) {
 
       <main className="dashboard-content">
         <PageHeader title={tab[1]} description={sectionDescriptions[area]}
-          actions={tenantId && area === 'overview' && <a className="button primary" href="/dashboard/scanner"><QrCode size={18}/> Scanner une carte</a>}/>
+          actions={tenantId && area === 'overview' && <div className="actions">
+            <a className="button secondary" href="/dashboard/qr">QR du commerce</a>
+            <a className="button primary" href="/dashboard/scanner"><QrCode size={18}/> Scanner une carte</a>
+          </div>}/>
 
         {!tenantId ? (
           <Empty>Aucun espace commerce associé à ce compte utilisateur.</Empty>
         ) : (
           <div className="stack" key={area + ':' + tenantId + ':' + version}>
             {area === 'overview' && <Overview base={base}/>}
+            {area === 'qr' && <BusinessQR base={base}/>}
+            {area === 'receipts' && <MerchantReceipts key={businessId} base={base} business={businessId} toast={toast}/>}
             {['customers', 'transactions'].includes(area) && <Listing base={base} section={area}/>}
             {['programs', 'rewards'].includes(area) && (
               <>

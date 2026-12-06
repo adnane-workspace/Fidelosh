@@ -4,6 +4,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  tesseract.js: false
 
 overrides:
   'cross-spawn@7.0.6': '^7.1.1'

@@ -3,7 +3,7 @@ import { digest, earning } from './security.js'
 import { audit } from './audit.js'
 import { fail, required } from './http.js'
 
-export async function transact(tenantId, code, actor, key, input, database = db) {
+export async function transact(tenantId, code, actor, key, input, database = db, { allowZero = false } = {}) {
   return database.transaction(async connection => {
     const actorRow = required(await one(sql`select id,role from users where id=${actor.id} and active for share`, connection))
     if (actorRow.role !== 'merchant') fail(403, 'Accès refusé.')
@@ -26,7 +26,7 @@ export async function transact(tenantId, code, actor, key, input, database = db)
     if (card.kind === 'stamps' && input.kind === 'earn' && input.amount > 100) fail(400, 'Le nombre de tampons doit être compris entre 1 et 100.')
     const delta = reward ? -reward.cost : earning(card.kind, input.amount, card.spend_minor, card.points_per_spend)
     const balance = card.balance + delta
-    if (delta === 0) fail(422, 'Montant insuffisant pour gagner un point.')
+    if (delta === 0 && !allowZero) fail(422, 'Montant insuffisant pour gagner un point.')
     if (balance < 0) fail(409, 'Solde insuffisant.')
     if (balance > 2147483647) fail(409, 'Solde maximal atteint.')
 

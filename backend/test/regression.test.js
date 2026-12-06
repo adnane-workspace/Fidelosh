@@ -3,11 +3,19 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import test from 'node:test'
 import { earning, hashPassword } from '../src/security.js'
+import { extractReceiptTotal } from '../src/receipt-ocr.js'
 
 test('Les points récompensent les tranches complètes et les tampons restent inchangés', () => {
   assert.equal(earning('points', 2500, 1000, 3), 6)
   assert.equal(earning('points', 999, 1000, 3), 0)
   assert.equal(earning('stamps', 3, 1000, 5), 3)
+})
+
+test('La lecture des tickets privilégie le total TTC et ignore les totaux ambigus', () => {
+  assert.equal(extractReceiptTotal('Sous-total 35,00\nTOTAL TTC 38,00 DH\nMONNAIE 12,00'), 3800)
+  assert.equal(extractReceiptTotal('NET À PAYER\n 1 238.50 MAD'), 123850)
+  assert.equal(extractReceiptTotal('TOTAL 40,00\nTOTAL 50,00'), null)
+  assert.equal(extractReceiptTotal('TOTAL HT 10,00'), null)
 })
 
 test('Contrats API, droits, fidélité et reprise idempotente', { skip: !process.env.TEST_DATABASE_URL }, async t => {
@@ -26,12 +34,12 @@ test('Contrats API, droits, fidélité et reprise idempotente', { skip: !process
   const base = 'http://127.0.0.1:' + server.address().port + '/api'
   function client() {
     let cookie
-    return async (path, { method = 'GET', body, headers = {} } = {}) => {
+    return async (path, { method = 'GET', body, photo, headers = {} } = {}) => {
       const res = await fetch(base + path, {
         method, headers: {
           ...headers, ...(cookie ? { Cookie: cookie } : {}),
           ...(body ? { 'Content-Type': 'application/json' } : {}),
-        }, body: body ? JSON.stringify(body) : undefined,
+        }, body: photo ?? (body ? JSON.stringify(body) : undefined),
       })
       const session = res.headers.get('set-cookie')
       if (session) cookie = session.split(';')[0]
@@ -45,6 +53,7 @@ test('Contrats API, droits, fidélité et reprise idempotente', { skip: !process
   const anonymous = client()
   const merchant = client()
   const customer = client()
+  const anotherCustomer = client()
   const other = client()
   const admin = client()
   const suffix = randomUUID()
@@ -124,6 +133,43 @@ test('Contrats API, droits, fidélité et reprise idempotente', { skip: !process
   const updatedCard = (await customer(path)).data
   assert.equal(updatedCard.rewards[0].name, 'Café filtre offert')
   assert.equal(updatedCard.history[0].reward, 'Café offert')
+
+  const tickets = path + '/receipts'
+  const queue = scope + '/receipts'
+  const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAAAFklEQVR4nGP4TwAwjCoYVTCqYKQqAAA/aPwuq5iY/wAAAABJRU5ErkJggg==', 'base64')
+  const upload = { method: 'POST', headers: { 'Content-Type': 'image/png' }, photo }
+  assert.equal((await anonymous(tickets, upload)).status, 401)
+  assert.equal((await customer(tickets, { ...upload, photo: Buffer.from('not a receipt') })).status, 415)
+  const submitted = await customer(tickets, upload)
+  assert.equal(submitted.status, 201)
+  assert.equal(submitted.data.status, 'pending')
+  assert.equal((await customer(tickets, upload)).data.id, submitted.data.id)
+  await register(anotherCustomer, 'customer', 'another')
+  const anotherCard = await anotherCustomer(view + '/join', { method: 'POST', body: { programId: programs[0] } })
+  assert.equal((await anotherCustomer('/customer/cards/' + anotherCard.data.id + '/receipts', upload)).status, 409)
+  assert.equal((await customer(path)).data.card.balance, 1)
+  assert.equal((await merchant(queue + '?business=' + shop.id)).data.items[0].id, submitted.data.id)
+  const item = queue + '/' + submitted.data.id
+  assert.equal((await other(item + '/photo')).status, 404)
+  assert.match((await merchant(item + '/photo')).type, /image\/png/)
+  const approve = { method: 'POST', body: { action: 'approve', amount: 3800 } }
+  assert.equal((await other(item + '/review', approve)).status, 404)
+  const reviews = await Promise.all([merchant(item + '/review', approve), merchant(item + '/review', approve)])
+  assert.deepEqual(reviews.map(result => result.status).sort(), [200, 409])
+  const [receipt] = (await customer(tickets)).data
+  assert.equal(receipt.status, 'approved')
+  assert.equal(receipt.approved_amount, 3800)
+  assert.equal(receipt.points, 9)
+  assert.equal((await customer(path)).data.card.balance, 10)
+  const secondPhoto = await customer(tickets, { ...upload, photo: Buffer.concat([photo, Buffer.from([0])]) })
+  assert.equal(secondPhoto.status, 201)
+  const refused = await merchant(queue + '/' + secondPhoto.data.id + '/review', {
+    method: 'POST', body: { action: 'reject', reason: 'Ticket déjà utilisé' },
+  })
+  assert.deepEqual(refused.data, { status: 'rejected', points: null })
+  assert.equal((await customer(tickets)).data[0].reason, 'Ticket déjà utilisé')
+  assert.equal((await customer(path)).data.card.balance, 10)
+
   assert.equal((await merchant(scope + '/dashboard')).status, 200)
   const adminEmail = 'admin' + suffix + '@example.test'
   await pool.query("insert into users (email, name, password, role) values ($1, 'Validation admin', $2, 'admin')",

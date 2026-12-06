@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, uniqueIndex, index, foreignKey, check } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, unique, uniqueIndex, index, foreignKey, check, customType } from 'drizzle-orm/pg-core'
+
+const bytea = customType({ dataType: () => 'bytea' })
 
 const id = () => uuid('id').defaultRandom().primaryKey()
 const created = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
@@ -46,6 +48,26 @@ export const transactions = pgTable('loyalty_transactions', {
   kind: text().notNull(), fingerprint: text().notNull(), createdAt: created(),
 }, t => [unique().on(t.tenantId,t.key), unique().on(t.tenantId,t.id), index().on(t.cardId,t.createdAt), index().on(t.tenantId,t.createdAt),
   foreignKey({ columns: [t.tenantId,t.cardId], foreignColumns: [cards.tenantId,cards.id] })])
+export const receipts = pgTable('purchase_receipts', {
+  id: id(),
+  businessId: uuid('business_id').notNull().references(() => businesses.id),
+  cardId: uuid('card_id').notNull().references(() => cards.id),
+  image: bytea().notNull(),
+  imageType: text('image_type').notNull(),
+  imageHash: text('image_hash').notNull(),
+  detectedAmount: integer('detected_amount'),
+  approvedAmount: integer('approved_amount'),
+  status: text().default('pending').notNull(),
+  reason: text(),
+  transactionId: uuid('transaction_id').unique().references(() => transactions.id),
+  createdAt: created(),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+}, t => [
+  unique().on(t.businessId, t.imageHash),
+  index().on(t.cardId, t.createdAt),
+  index().on(t.businessId, t.status, t.createdAt),
+  check('purchase_receipts_valid_status', sql`status in ('pending', 'approved', 'rejected')`),
+])
 export const redemptions = pgTable('reward_redemptions', {
   id: id(), tenantId: uuid('tenant_id').notNull().references(() => merchants.id), programId: uuid('program_id').notNull(),
   cardId: uuid('card_id').notNull(), rewardId: uuid('reward_id').notNull(), transactionId: uuid('transaction_id').notNull().unique(),

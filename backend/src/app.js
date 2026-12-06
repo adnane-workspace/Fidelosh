@@ -7,6 +7,7 @@ import { customerRoutes } from './customer-routes.js'
 import { merchantRoutes } from './merchant-routes.js'
 import { adminRoutes } from './admin-routes.js'
 import { walletRoutes } from './wallet.js'
+import { receiptRoutes } from './receipt-routes.js'
 
 export function createApp() {
   const app = express()
@@ -47,6 +48,7 @@ export function createApp() {
   authRoutes(app)
   customerRoutes(app)
   merchantRoutes(app)
+  receiptRoutes(app)
   adminRoutes(app)
   walletRoutes(app)
   app.use('/api', (_req, _res) => fail(404, 'Route introuvable.'))

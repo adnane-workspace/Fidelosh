@@ -18,7 +18,7 @@ const mutation = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('earn'), amount: z.number().int().min(1).max(10000000) }),
   z.object({ kind: z.literal('redeem'), rewardId: uuid }),
 ])
-function tenant() {
+export function tenant() {
   return async (req, _res, next) => {
     const id = uuid.parse(req.params.tenant)
     if (!req.user) fail(401, 'Connectez-vous pour continuer.')
@@ -38,6 +38,11 @@ const listQuery = z.object({
 function queueProgram(connection, programId) {
   return connection.execute(sql`insert into wallet_sync_jobs (pass_id)
     select w.id from wallet_passes w join loyalty_cards c on c.id=w.card_id where c.program_id=${programId}`)
+}
+
+function publicBusinessUrl(req, slug) {
+  const origin = process.env.PUBLIC_ORIGIN ?? (req.protocol + '://' + req.get('host'))
+  return new URL('/b/' + slug, origin).href
 }
 
 export function merchantRoutes(app) {
@@ -65,8 +70,10 @@ export function merchantRoutes(app) {
     ])
     res.json({ metrics, activity, recent })
   })
-  app.get(root + '/businesses', tenant(), async (req, res) => res.json(await rows(sql`
-    select * from businesses where tenant_id=${req.tenant} order by created_at`)))
+  app.get(root + '/businesses', tenant(), async (req, res) => {
+    const businesses = await rows(sql`select * from businesses where tenant_id=${req.tenant} order by created_at`)
+    res.json(businesses.map(business => ({ ...business, public_url: publicBusinessUrl(req, business.slug) })))
+  })
   app.post(root + '/businesses', tenant(), async (req, res) => {
     const input = branding.parse(req.body)
     const business = await db.transaction(async connection => {
@@ -93,9 +100,9 @@ export function merchantRoutes(app) {
   })
   app.get(root + '/businesses/:id/qr', tenant(), async (req, res) => {
     const business = required(await one(sql`select slug from businesses where id=${uuid.parse(req.params.id)} and tenant_id=${req.tenant}`))
-    const origin = process.env.PUBLIC_ORIGIN ?? 'http://localhost:5173'
-    const png = await QRCode.toBuffer(new URL('/b/' + business.slug, origin).href, { width: 512, margin: 3 })
-    res.attachment(business.slug + '.png').type('png').send(png)
+    const png = await QRCode.toBuffer(publicBusinessUrl(req, business.slug), { width: 512, margin: 4 })
+    if (req.query.view !== 'inline') res.attachment(business.slug + '.png')
+    res.type('png').send(png)
   })
   app.get(root + '/programs', tenant(), async (req, res) => {
     const programs = await rows(sql`select p.*,b.name as business from loyalty_programs p join businesses b on b.id=p.business_id

@@ -43,6 +43,8 @@ Pages publiques de démonstration : [Maison Moka](http://localhost:5173/b/maison
 
 Un client reçoit une seule carte active par commerce. Un nouveau scan du QR du commerce ouvre la carte existante après connexion. Au comptoir, le QR identifie la carte et l’opérateur connecté vérifie le montant ou le nombre de tampons avant de confirmer. Le client garde la page de sa carte ouverte pour voir son solde se rafraîchir. Les clients utilisent une récompense en présentant leur carte en caisse.
 
+Pour un programme à points, le client peut envoyer une photo JPEG ou PNG de son ticket (5 Mo maximum) depuis sa carte. La lecture locale tente de relever le total du ticket. Dans **Tickets de caisse**, le marchand vérifie la photo, valide le montant en DH ou refuse la demande avec un motif. Le client retrouve le résultat et les points crédités sur sa carte. Le même fichier est bloqué entre comptes d’un même commerce et chaque ticket est crédité une seule fois. Une nouvelle photo du même ticket demande une vérification du marchand.
+
 ## Architecture
 
 - `frontend/src` contient la vitrine, les pages publiques personnalisées, le portefeuille, les espaces commerce et administration et le scanner.
