@@ -74,16 +74,29 @@ export function Landing({ user }) {
   )
 }
 
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"/>
+      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z"/>
+      <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28v-3.1H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z"/>
+      <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1C6.22 6.87 8.87 4.76 12 4.76z"/>
+    </svg>
+  )
+}
+
 export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [googleNotice, setGoogleNotice] = useState(false)
   const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const merchant = mode === 'register' && !slug
   const register = mode === 'register'
   const login = mode === 'login'
   const labels = { customer: 'Client', merchant: 'Marchand', admin: 'Super administrateur' }
-  const { data: demo, error: demoError } = useData(login && !slug ? '/auth/demo' : null)
+  const { data: demo, error: demoError } = useData(login ? '/auth/demo' : null)
+  const demoAccounts = demo?.accounts?.filter(account => !slug || account.role === 'customer') ?? []
 
   function fillDemoCredentials(account) {
     setError('')
@@ -124,6 +137,15 @@ export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
           ? 'Créez votre compte client pour accéder au programme de fidélité.'
           : 'Connectez-vous à votre compte client pour accéder au programme de fidélité.')}
       </Heading>
+      {!merchant && (
+        <>
+          <Button type="button" variant="secondary" className="auth-google" disabled={busy} onClick={() => setGoogleNotice(true)}>
+            <GoogleMark/> Continuer avec Google
+          </Button>
+          {googleNotice && <p className="auth-notice" role="status">Connexion Google bientôt disponible.</p>}
+          <div className="auth-divider" aria-hidden="true"><span>ou</span></div>
+        </>
+      )}
       <form className="form" onSubmit={submit}>
         {register && <Field label="Nom complet" name="name" autoComplete="name" required minLength={2}/>}
         <Field
@@ -159,11 +181,11 @@ export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
       {demoError && (
         <ErrorNote error="Impossible de charger les comptes de démonstration. Réessayez en actualisant la page."/>
       )}
-      {demo?.accounts?.length > 0 && (
+      {demoAccounts.length > 0 && (
         <div className="demo-login">
           <p>Comptes de démonstration</p>
           <div className="demo-roles">
-            {demo.accounts.map(account => (
+            {demoAccounts.map(account => (
               <Button
                 key={account.role}
                 type="button"

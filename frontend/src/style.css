@@ -505,7 +505,11 @@ body:has(.drawer[open]) { overflow: hidden; }
 }
 .auth-page .auth h1 { font-family: var(--font-body); font-size: clamp(2rem, 4vw, 2.25rem); }
 .auth .button { width: 100%; }
-.auth .auth-submit { min-height: var(--space-12); border-radius: var(--radius-lg); }
+.auth .auth-submit, .auth .auth-google { min-height: var(--space-12); border-radius: var(--radius-lg); }
+.auth .auth-google { gap: var(--space-3); }
+.auth-notice { margin-block-start: var(--space-2); color: var(--text-secondary); font-size: .85rem; text-align: center; }
+.auth-divider { display: flex; align-items: center; gap: var(--space-3); margin-block: var(--space-4); color: var(--text-secondary); font-size: .82rem; font-weight: 500; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-strong); }
 .demo-login { display: grid; gap: .6rem; padding-block-start: 1.1rem; margin-block-start: 1.1rem; border-block-start: 1px solid var(--border-subtle); }
 .demo-login p { color: var(--text-secondary); font-size: .85rem; font-weight: 500; }
 .demo-roles { display: flex; flex-wrap: wrap; gap: var(--space-2); }
