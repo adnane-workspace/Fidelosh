@@ -56,7 +56,7 @@ Pour un programme à points, le client peut envoyer une photo JPEG ou PNG de son
 ## Vérifications
 
 ```powershell
-pnpm lint
+    pnpm lint
 pnpm build
 ```
 

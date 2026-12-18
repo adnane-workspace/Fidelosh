@@ -25,8 +25,9 @@ function App() {
   const [view, detail, action] = segments()
   const user = data?.user
   const protectedView = ['wallet', 'dashboard', 'admin'].includes(view)
+  const authCheckedView = protectedView || (view === 'b' && detail)
   let screen
-  if (protectedView && !data) screen = <main className="narrow">{error ? <ErrorNote error={error}/> : <Loading/>}</main>
+  if (authCheckedView && !data) screen = <main className="narrow">{error ? <ErrorNote error={error}/> : <Loading/>}</main>
   else if (protectedView && !user) screen = <AuthPage mode="login"/>
   else if (view === 'b' && detail) screen = <BusinessPublic slug={detail} action={action} user={user}/>
   else if (view === 'wallet' && user.role === 'customer') screen = <Wallet id={detail} toast={toast}/>

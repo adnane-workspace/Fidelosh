@@ -119,7 +119,11 @@ export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
 
   return (
     <section className="auth panel">
-      <Heading title={title}/>
+      <Heading title={title}>
+        {slug && (register
+          ? 'Créez votre compte client pour accéder au programme de fidélité.'
+          : 'Connectez-vous à votre compte client pour accéder au programme de fidélité.')}
+      </Heading>
       <form className="form" onSubmit={submit}>
         {register && <Field label="Nom complet" name="name" autoComplete="name" required minLength={2}/>}
         <Field
@@ -176,7 +180,7 @@ export function Auth({ mode, slug, selectedProgram, receiptEnabled }) {
       )}
       <p className="auth-switch">
         {register ? 'Déjà un compte ? ' : 'Nouveau sur Fidelosh ? '}
-        <a href={slug ? (register ? 'login' : 'register') + (selectedProgram ? '?programme=' + selectedProgram : '') : register ? '/login' : '/register'}>
+        <a href={slug ? '/b/' + slug + (register ? '/login' : '/register') + (selectedProgram ? '?programme=' + selectedProgram : '') : register ? '/login' : '/register'}>
           {register ? 'Se connecter' : 'Créer un compte'}
         </a>
       </p>
@@ -214,7 +218,6 @@ export function BusinessPublic({ slug, action, user }) {
 
   return (
     <main className="narrow merchant-public" style={{ '--merchant': business.color }}>
-      {['register', 'login'].includes(action) && <Back href={'/b/' + slug}>Voir le programme</Back>}
       <div className="public-brand">
         <span className="merchant-logo">
           {business.logo ? <img src={business.logo} alt={business.name}/> : <Coffee/>}
@@ -224,15 +227,14 @@ export function BusinessPublic({ slug, action, user }) {
         </Heading>
       </div>
 
-      {cardPath ? (
-        <a className="button primary" href={cardPath}>Voir ma carte <Forward/></a>
-      ) : ['register', 'login'].includes(action) ? (
-        <Auth mode={action} slug={slug} selectedProgram={selected}
+      {!user ? (
+        <Auth mode={action === 'register' ? 'register' : 'login'} slug={slug} selectedProgram={selected}
           receiptEnabled={programs.some(program => program.id === selected && program.kind === 'points')}/>
+      ) : cardPath ? (
+        <a className="button primary" href={cardPath}>Voir ma carte <Forward/></a>
       ) : (
         <>
           <h2>Programmes de fidélité</h2>
-          {!user && <a className="button secondary" href={'/b/' + slug + '/login'}>Retrouver ma carte</a>}
           <ErrorNote error={failure}/>
           {programs.length ? (
             programs.map(program => (
